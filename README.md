@@ -1,8 +1,9 @@
 # Wisdom DerpFest 17 patches
 
-Compatibility patches for Samsung SM-P205 (`wisdom`), based on the
-2026-11-12 DerpFest 17 sync (`9f9c8960`). `manifest.json` records each
-project's base commit, patch SHA-256 and file count.
+Compatibility and optimization patches for Samsung SM-P205 (`wisdom`, Linux 5.10),
+based on the DerpFest 17 manifest (`9f9c8960`, synced 2026-12-05; legacy Linux
+4.4.302 patches are preserved on branch `17-4.4.302`). `manifest.json` records
+each project's base commit, patch SHA-256 and file count (22 projects).
 
 Sync the Project-Wisdom `17` sources with `repo sync --recurse-submodules`.
 Each patched project must be clean and at its recorded base commit.

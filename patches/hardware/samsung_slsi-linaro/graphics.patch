@@ -1,0 +1,35 @@
+diff --git a/base/libhwc2.1/display/ExynosDisplay.cpp b/base/libhwc2.1/display/ExynosDisplay.cpp
+index 8f4b9046c532953c7aeb5bcba5e772e7727cd8c6..ce9dd4056fa0ce7a993f175f27d2ca7f001f0144 100644
+--- a/base/libhwc2.1/display/ExynosDisplay.cpp
++++ b/base/libhwc2.1/display/ExynosDisplay.cpp
+@@ -522,7 +522,7 @@ void ExynosDisplay::checkIgnoreLayers() {
+              * Directly close without counting down
+              * because it was not counted by validate
+              */
+-            if (layer->mAcquireFence > 0) {
++            if (layer->mAcquireFence >= 3) {
+                 close(layer->mAcquireFence);
+             }
+             layer->mAcquireFence = -1;
+@@ -1900,7 +1900,7 @@ int ExynosDisplay::deliverWinConfigData(DevicePresentInfo &presentInfo) {
+     if (canSkipConfig && (checkConfigChanged(mDpuData, mLastDpuData) == false)) {
+         DISPLAY_LOGD(eDebugWinConfig, "Winconfig : same");
+ #ifndef DISABLE_FENCE
+-        if (mLastPresentFence > 0) {
++        if (mLastPresentFence >= 3) {
+             mDpuData.present_fence =
+                 mFenceTracer.checkFenceDebug(mDisplayInfo.displayIdentifier, FENCE_TYPE_PRESENT, FENCE_IP_DPP,
+                                              mFenceTracer.hwc_dup(mLastPresentFence, mDisplayInfo.displayIdentifier,
+diff --git a/base/libhwc2.1/display/ExynosDisplayFbInterface.cpp b/base/libhwc2.1/display/ExynosDisplayFbInterface.cpp
+index 71ad2d36c13b86d0af4076edd3e4f837d980b492..d225f4479f46c6ca2fb202f35915a1f78e08a595 100644
+--- a/base/libhwc2.1/display/ExynosDisplayFbInterface.cpp
++++ b/base/libhwc2.1/display/ExynosDisplayFbInterface.cpp
+@@ -636,7 +636,7 @@ int32_t ExynosDisplayFbInterface::clearDisplay() {
+         HWC_LOGE(mDisplayIdentifier, "ioctl S3CFB_WIN_CONFIG failed to clear screen: %s",
+                  strerror(errno));
+ 
+-    if (win_data.present_fence > 0)
++    if (win_data.present_fence >= 3)
+         mFenceTracer.fence_close(win_data.present_fence,
+                                  mDisplayIdentifier, FENCE_TYPE_PRESENT, FENCE_IP_DPP,
+                                  "FbInterface::clearDisplay: present_fence");

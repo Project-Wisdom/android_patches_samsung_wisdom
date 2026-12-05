@@ -88,6 +88,75 @@ index 1c258d93e9d963e97859fac773ae304fac364ff2..ee9280d1ca8da07e784e899560fed7e0
          }
          if (mBubbleControllers != null) {
              int bubbleBarMaxHeight = mBubbleControllers.bubbleBarViewController
+diff --git a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
+index f4df5f5ba67d9e5266dc4ea1a1e3ada5cc0fec66..b933ae98cf36c5f1cef90e0d514fa8bb4226e0cd 100644
+--- a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
++++ b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
+@@ -50,6 +50,7 @@ import com.android.launcher3.states.StateAnimationConfig.SKIP_OVERVIEW
+ import com.android.launcher3.states.StateAnimationConfig.SKIP_SCRIM
+ import com.android.launcher3.uioverrides.QuickstepLauncher
+ import com.android.quickstep.views.RecentsView
++import com.android.systemui.shared.system.BlurUtils
+ 
+ const val TAG = "ScalingWorkspaceRevealAnim"
+ 
+@@ -116,7 +117,9 @@ class ScalingWorkspaceRevealAnim(
+             LauncherState.BACKGROUND_APP,
+             setupConfig,
+         )
+-        if (playBlur) {
++        val shouldBlurWindow =
++            playBlur && Flags.blurredHomeAnimation() && BlurUtils.supportsBlursOnWindows()
++        if (shouldBlurWindow) {
+             addBlurLayer()
+         }
+ 
+@@ -175,7 +178,9 @@ class ScalingWorkspaceRevealAnim(
+             // Match the Wallpaper depth to the rest of the content.
+             depthController = (launcher as? QuickstepLauncher)?.depthController
+             transitionConfig.setInterpolator(StateAnimationConfig.ANIM_DEPTH, SCALE_INTERPOLATOR)
+-            depthController?.pauseBlursOnWindows(true) // Blurring is handled by the scrim layer.
++            if (shouldBlurWindow) {
++                depthController?.pauseBlursOnWindows(true) // Blurring is handled by the scrim layer.
++            }
+             depthController?.stateDepth?.value = LauncherState.BACKGROUND_APP.getDepth(launcher)
+             depthController?.setStateWithAnimation(
+                 LauncherState.NORMAL,
+@@ -183,15 +188,17 @@ class ScalingWorkspaceRevealAnim(
+                 animation,
+             )
+ 
+-            // Add a blur animation to the scrim layer.
+-            val maxBlurRadius =
+-                launcher.resources.getDimensionPixelSize(R.dimen.max_depth_blur_radius_enhanced)
+-            val blurAnimator = ValueAnimator.ofFloat(1f, 0f)
+-            blurAnimator.interpolator = BLUR_INTERPOLATOR
+-            blurAnimator.addUpdateListener {
+-                applyBlur(maxBlurRadius * blurAnimator.animatedValue as Float)
++            if (shouldBlurWindow) {
++                // Add a blur animation to the scrim layer.
++                val maxBlurRadius =
++                    launcher.resources.getDimensionPixelSize(R.dimen.max_depth_blur_radius_enhanced)
++                val blurAnimator = ValueAnimator.ofFloat(1f, 0f)
++                blurAnimator.interpolator = BLUR_INTERPOLATOR
++                blurAnimator.addUpdateListener {
++                    applyBlur(maxBlurRadius * blurAnimator.animatedValue as Float)
++                }
++                animation.add(blurAnimator)
+             }
+-            animation.add(blurAnimator)
+ 
+             // Make sure that the contrast scrim animates correctly (alongside the blur) if needed.
+             transitionConfig.setInterpolator(
+@@ -319,7 +326,7 @@ class ScalingWorkspaceRevealAnim(
+     }
+ 
+     private fun addBlurLayer() {
+-        if (!Flags.blurredHomeAnimation()) {
++        if (!Flags.blurredHomeAnimation() || !BlurUtils.supportsBlursOnWindows()) {
+             return
+         }
+         val parent = launcher.dragLayer.viewRootImpl?.surfaceControl ?: return
 diff --git a/res/xml/device_profiles.xml b/res/xml/device_profiles.xml
 index 7a8859fdfc6ade78e05ab0d96648345c5af18242..4ba3f3115bd9fc3672cc3f4b3342bdfaf830cb1f 100644
 --- a/res/xml/device_profiles.xml

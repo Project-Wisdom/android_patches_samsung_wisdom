@@ -251,6 +251,119 @@ index 106733cceb554adf203cee62d3c30c4ac547577f..18156d1a8c8e9bf70efc2d41c914bee4
      @Test
      @DisableFlags(SysuiFlags.FLAG_DELETE_AFTER_SCROLL_CAPTURE)
      @EnableFlags(SysuiFlags.FLAG_LARGE_SCREEN_SCREENCAPTURE)
+diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
+index d56edd989bc9bc1f8719969a0939ad0d56817801..793ad9c7cc2b815d26a7767a3c272248ed3c5dbe 100644
+--- a/packages/SystemUI/res/values/config.xml
++++ b/packages/SystemUI/res/values/config.xml
+@@ -1234,6 +1234,11 @@
+     <!-- Duration in minutes for the dream setup snooze action. -->
+     <integer name="config_dream_setup_snooze_duration_minutes">20160</integer> <!-- 14 days -->
+ 
++    <!--
++    Indicates whether to enable the Compose SceneContainer shade framework.
++    -->
++    <bool name="config_enableSceneContainer">true</bool>
++
+     <!--
+     Indicates whether to include Scenes.QuickSettings and Scenes.Shade in the scene container flag.
+     -->
+diff --git a/packages/SystemUI/src/com/android/systemui/SystemUIAppComponentFactoryBase.kt b/packages/SystemUI/src/com/android/systemui/SystemUIAppComponentFactoryBase.kt
+index 812b7e0a4a11fe6207d422872b02f7b534b97b18..d85a6af72ad89eb36727a56d3f74eade5314b056 100644
+--- a/packages/SystemUI/src/com/android/systemui/SystemUIAppComponentFactoryBase.kt
++++ b/packages/SystemUI/src/com/android/systemui/SystemUIAppComponentFactoryBase.kt
+@@ -28,6 +28,8 @@ import com.android.systemui.application.ApplicationContextInitializer
+ import com.android.systemui.application.ContentProviderContextInitializer
+ import com.android.systemui.dagger.ContextComponentHelper
+ import com.android.systemui.dagger.SysUIComponent
++import com.android.systemui.res.R
++import com.android.systemui.scene.shared.flag.SceneContainerFlag
+ import com.android.tools.r8.keepanno.annotations.KeepTarget
+ import com.android.tools.r8.keepanno.annotations.UsesReflection
+ import java.lang.reflect.InvocationTargetException
+@@ -62,7 +64,10 @@ abstract class SystemUIAppComponentFactoryBase : AppComponentFactory() {
+     private fun createSystemUIInitializerInternal(context: Context): SystemUIInitializer {
+         return systemUIInitializer
+             ?: run {
+-                val initializer = createSystemUIInitializer(context.applicationContext)
++                val appContext = context.applicationContext
++                SceneContainerFlag.isEnabledOnVariant =
++                    appContext.resources.getBoolean(R.bool.config_enableSceneContainer)
++                val initializer = createSystemUIInitializer(appContext)
+                 initializer.init(false)
+                 initializer.sysUIComponent.inject(this@SystemUIAppComponentFactoryBase)
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/AccessibilityFloatingMenuController.java b/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/AccessibilityFloatingMenuController.java
+index 87c98ccbe945ed74a61d5d71034dd43806cdd7fc..a3299c383bf2e5aa8a1f8238a7e6789eb988d0d9 100644
+--- a/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/AccessibilityFloatingMenuController.java
++++ b/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/AccessibilityFloatingMenuController.java
+@@ -43,6 +43,7 @@ import com.android.systemui.Flags;
+ import com.android.systemui.accessibility.AccessibilityButtonModeObserver;
+ import com.android.systemui.accessibility.AccessibilityButtonModeObserver.AccessibilityButtonMode;
+ import com.android.systemui.accessibility.AccessibilityButtonTargetsObserver;
++import com.android.systemui.scene.shared.flag.SceneContainerFlag;
+ import com.android.systemui.accessibility.Magnification;
+ import com.android.systemui.dagger.SysUISingleton;
+ import com.android.systemui.dagger.qualifiers.Application;
+@@ -210,7 +211,7 @@ public class AccessibilityFloatingMenuController implements
+         mAccessibilityButtonModeObserver.addListener(this);
+         mAccessibilityButtonTargetsObserver.addListener(this);
+         if (mCoroutineScope != null) {
+-            if (Flags.sceneContainer()) {
++            if (SceneContainerFlag.isEnabled()) {
+                 collectFlow(mCoroutineScope,
+                         mSceneInteractor.getCurrentScene(), mSceneConsumer);
+                 collectFlow(mCoroutineScope,
+@@ -242,7 +243,7 @@ public class AccessibilityFloatingMenuController implements
+         }
+ 
+         // Evaluate based on scene
+-        if (Flags.sceneContainer()) {
++        if (SceneContainerFlag.isEnabled()) {
+             // Condition for HSUM with visible bouncer
+             if (Flags.floatingMenuOnHeadlessUser()
+                     && mHeadlessSystemUserMode.isHeadlessSystemUserMode()
+diff --git a/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/MenuViewModel.java b/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/MenuViewModel.java
+index 7a6622e087df09f94f0291719bdddc93802b8d20..a6bac7b444c28069379d4b9280aeb6542f4a6384 100644
+--- a/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/MenuViewModel.java
++++ b/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/MenuViewModel.java
+@@ -33,6 +33,7 @@ import androidx.lifecycle.MutableLiveData;
+ import com.android.compose.animation.scene.SceneKey;
+ import com.android.internal.accessibility.dialog.AccessibilityTarget;
+ import com.android.internal.annotations.VisibleForTesting;
++import com.android.systemui.scene.shared.flag.SceneContainerFlag;
+ import com.android.settingslib.bluetooth.HearingAidDeviceManager;
+ import com.android.systemui.Flags;
+ import com.android.systemui.inputdevice.data.repository.PointerDeviceRepository;
+@@ -140,7 +141,7 @@ public class MenuViewModel implements MenuInfoRepository.OnContentsChanged {
+             return;
+         }
+ 
+-        if (!Flags.sceneContainer()) {
++        if (!SceneContainerFlag.isEnabled()) {
+             LiveData<KeyguardState> keyguardState =
+                     FlowLiveDataConversions.asLiveData(
+                             keyguardTransitionInteractor.getCurrentKeyguardState());
+diff --git a/packages/SystemUI/src/com/android/systemui/media/remedia/domain/interactor/MediaInteractor.kt b/packages/SystemUI/src/com/android/systemui/media/remedia/domain/interactor/MediaInteractor.kt
+index f1bc282f54684a30f82fe0bcccc0814bcd8861c9..394cc53a950c050c48225dcf0426c5e8890bc0e9 100644
+--- a/packages/SystemUI/src/com/android/systemui/media/remedia/domain/interactor/MediaInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/media/remedia/domain/interactor/MediaInteractor.kt
+@@ -43,6 +43,7 @@ import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
+ import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
+ import com.android.systemui.keyguard.shared.model.KeyguardState
+ import com.android.systemui.media.controls.domain.pipeline.MediaDataProcessor
++import com.android.systemui.scene.shared.flag.SceneContainerFlag
+ import com.android.systemui.media.controls.domain.pipeline.getNotificationActions
+ import com.android.systemui.media.controls.shared.model.MediaAction
+ import com.android.systemui.media.controls.shared.model.SuggestionData
+@@ -165,7 +166,7 @@ constructor(
+     override val isOnLockscreen: Flow<Boolean> = deviceEntryInteractor.isDeviceEntered.map { !it }
+ 
+     init {
+-        if (Flags.mediaControlsInCompose() && !Flags.sceneContainer()) {
++        if (Flags.mediaControlsInCompose() && !SceneContainerFlag.isEnabled) {
+             applicationScope.launch {
+                 keyguardTransitionInteractor.isFinishedIn(KeyguardState.LOCKSCREEN).collect {
+                     currentlyInLockscreen ->
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt b/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
 index 654e432e985fab1c3d8f2c63ac1a0213a5e46d62..9f85e1bb55a2d12ec4a49fbebbfbaa6806850d8d 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
@@ -287,3 +400,141 @@ index 654e432e985fab1c3d8f2c63ac1a0213a5e46d62..9f85e1bb55a2d12ec4a49fbebbfbaa68
              Color.BLACK
          } else {
              context.getColor(R.color.shade_panel_fallback)
+diff --git a/services/core/java/com/android/server/am/CachedAppOptimizer.java b/services/core/java/com/android/server/am/CachedAppOptimizer.java
+index 124308b61ef8830e1782dd56dee11ca958671d2c..89048bd6c2711029c2ffb8e978b903ad5034c6b5 100644
+--- a/services/core/java/com/android/server/am/CachedAppOptimizer.java
++++ b/services/core/java/com/android/server/am/CachedAppOptimizer.java
+@@ -649,6 +649,7 @@ public class CachedAppOptimizer {
+     private final BinderfsStatsReader mBinderfsStatsReader;
+     public static BoostFramework mPerf = new BoostFramework();
+     public static boolean vendorCompactAll = false;
++    private final boolean mSupportsBoostFramework;
+ 
+     private final Freezer mFreezer;
+ 
+@@ -681,6 +682,8 @@ public class CachedAppOptimizer {
+         mDefaultFreezerDebounceTimeout = res.getInteger(
+             com.android.internal.R.integer.config_defaultFreezerDebounceTimeout);
+         mFreezerDebounceTimeout = mDefaultFreezerDebounceTimeout;
++        mSupportsBoostFramework = res.getBoolean(
++            com.android.internal.R.bool.config_supportsBoostFramework);
+ 
+         // This must be done exactly once, and as early as possible so that system_server can open
+         // the singleton binder netlink socket.  mBinderMonitorEnabled will be false in test
+@@ -739,7 +742,9 @@ public class CachedAppOptimizer {
+             updateZramWritebackThresholdKb();
+             updateZramWritebackGpuMemThresholdKb();
+             updateZramWritebackDmabufMemThresholdKb();
+-            setAppCompactProperties();
++            if (mSupportsBoostFramework) {
++                setAppCompactProperties();
++            }
+         }
+     }
+ 
+@@ -1052,10 +1057,13 @@ public class CachedAppOptimizer {
+     }
+ 
+     private void updateUseCompaction() {
+-        // If this property is null there must have been some unexpected reset
+-        String useCompaction = DeviceConfig.getProperty(DeviceConfig.NAMESPACE_ACTIVITY_MANAGER, KEY_USE_COMPACTION);
+-        if (useCompaction == null) {
+-            setAppCompactProperties();
++        if (mSupportsBoostFramework) {
++            // If this property is null there must have been some unexpected reset
++            String useCompaction = DeviceConfig.getProperty(
++                    DeviceConfig.NAMESPACE_ACTIVITY_MANAGER, KEY_USE_COMPACTION);
++            if (useCompaction == null) {
++                setAppCompactProperties();
++            }
+         }
+ 
+         mUseCompaction = DeviceConfig.getBoolean(DeviceConfig.NAMESPACE_ACTIVITY_MANAGER,
+diff --git a/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp b/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
+index 9481b3cd1eaa3f2edfb1126b67cae677430b62d4..b8ac9d30442ddffdfc7b3c752151c2e9389450ee 100644
+--- a/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
++++ b/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
+@@ -469,6 +469,44 @@ static void compactMemcg(int uid, int pid, int compactionFlags) {
+     }
+ }
+ 
++static bool shouldSkipSystemCompaction(int pid) {
++    // Protect critical native daemons (NATIVE_ADJ = -1000, SYSTEM_ADJ = -900)
++    // such as surfaceflinger, audioserver, composer, zygote/zygote64, lmkd, etc.
++    std::ifstream adj_file(StringPrintf("/proc/%d/oom_score_adj", pid));
++    int oom_score_adj = 0;
++    if (!(adj_file >> oom_score_adj) || oom_score_adj <= -900) {
++        return true;
++    }
++
++    // Belt-and-suspenders protection for latency-sensitive core daemons
++    // even if their oom_score_adj is ever adjusted above -900.
++    std::string comm;
++    std::ifstream comm_file(StringPrintf("/proc/%d/comm", pid));
++    if (std::getline(comm_file, comm)) {
++        if (comm == "surfaceflinger" || comm == "audioserver" ||
++            comm == "zygote" || comm == "zygote64") {
++            return true;
++        }
++    }
++
++    std::string cmdline;
++    if (!android::base::ReadFileToString(StringPrintf("/proc/%d/cmdline", pid), &cmdline) ||
++        cmdline.empty()) {
++        // Skip exited processes and kernel threads (empty cmdline).
++        return true;
++    }
++    // /proc/<pid>/cmdline is NUL-delimited; argv[0] identifies zygote/zygote64
++    // whose /proc/<pid>/comm is "main".
++    size_t nul = cmdline.find('\0');
++    std::string argv0 = (nul != std::string::npos) ? cmdline.substr(0, nul) : cmdline;
++    if (argv0 == "zygote" || argv0 == "zygote64" ||
++        argv0 == "/system/bin/surfaceflinger" || argv0 == "/system/bin/audioserver") {
++        return true;
++    }
++
++    return false;
++}
++
+ // This performs per-process reclaim on all processes belonging to non-app UIDs.
+ // For the most part, these are non-zygote processes like Treble HALs, but it
+ // also includes zygote-derived processes that run in system UIDs, like bluetooth
+@@ -477,6 +515,9 @@ static void compactMemcg(int uid, int pid, int compactionFlags) {
+ // time of BOOT_COMPLETE could result in perceptible issues.
+ static void com_android_server_am_CachedAppOptimizer_compactSystem(JNIEnv *, jobject) {
+     std::unique_ptr<DIR, decltype(&closedir)> proc(opendir("/proc"), closedir);
++    if (!proc) {
++        return;
++    }
+     struct dirent* current;
+     inSystemCompaction = true;
+     while ((current = readdir(proc.get()))) {
+@@ -484,9 +525,10 @@ static void com_android_server_am_CachedAppOptimizer_compactSystem(JNIEnv *, job
+             continue;
+         }
+ 
+-        // don't compact system_server, rely on persistent compaction during screen off
+-        // in order to avoid mmap_sem-related stalls
+-        if (atoi(current->d_name) == getpid()) {
++        int pid = atoi(current->d_name);
++        // Skip non-PID entries and system_server, rely on persistent compaction
++        // during screen off in order to avoid mmap_sem-related stalls
++        if (pid <= 0 || pid == getpid()) {
+             continue;
+         }
+ 
+@@ -503,10 +545,13 @@ static void com_android_server_am_CachedAppOptimizer_compactSystem(JNIEnv *, job
+             continue;
+         }
+ 
+-        int pid = atoi(current->d_name);
++        if (shouldSkipSystemCompaction(pid)) {
++            continue;
++        }
+ 
+         compactProcess(pid, COMPACT_ACTION_ANON_FLAG | COMPACT_ACTION_FILE_FLAG);
+     }
++    inSystemCompaction = false;
+ }
+ 
+ static void com_android_server_am_CachedAppOptimizer_compactSystemWithMemcg(JNIEnv*, jobject) {

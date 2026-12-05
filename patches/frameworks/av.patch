@@ -303,3 +303,47 @@ index f860535d37d69bdf9b8fddad2186bbc0ef2d9f65..c384721567c72231a7b5a8752adb558d
          delete apm;
          apm = nullptr;
      }
+diff --git a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
+index 790c580154a583430f648e3a0d37f0acbc1a1b88..6dfbabc22cdfe1fffe4fc64fefc1ed0af9eeaa89 100644
+--- a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
++++ b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
+@@ -192,7 +192,10 @@ status_t HidlProviderInfo::initializeHidlProvider(
+ 
+     ALOGV("%s: Setting device state for %s: 0x%" PRIx64,
+             __FUNCTION__, mProviderName.c_str(), mDeviceState);
+-    notifyDeviceStateChange(currentDeviceState);
++    res = notifyDeviceStateChange(currentDeviceState);
++    if (res != OK) {
++        return res;
++    }
+ 
+     res = setUpVendorTags();
+     if (res != OK) {
+@@ -319,7 +322,12 @@ status_t HidlProviderInfo::notifyDeviceStateChange(int64_t newDeviceState) {
+             if (castResult.isOk()) {
+                 sp<provider::V2_5::ICameraProvider> interface_2_5 = castResult;
+                 if (interface_2_5 != nullptr) {
+-                    interface_2_5->notifyDeviceStateChange(mDeviceState);
++                    auto result = interface_2_5->notifyDeviceStateChange(mDeviceState);
++                    if (!result.isOk()) {
++                        ALOGE("%s: Device state notification failed for camera provider '%s': %s",
++                                __FUNCTION__, mProviderName.c_str(), result.description().c_str());
++                        return DEAD_OBJECT;
++                    }
+                 }
+             }
+         }
+@@ -411,7 +419,12 @@ HidlProviderInfo::startProviderInterface() {
+                 if (interface_2_5 != nullptr) {
+                   ALOGV("%s: Initial device state for %s: 0x %" PRIx64,
+                         __FUNCTION__, mProviderName.c_str(), mDeviceState);
+-                  interface_2_5->notifyDeviceStateChange(mDeviceState);
++                  auto result = interface_2_5->notifyDeviceStateChange(mDeviceState);
++                  if (!result.isOk()) {
++                    ALOGE("%s: Initial device state notification failed for camera provider '%s': %s",
++                          __FUNCTION__, mProviderName.c_str(), result.description().c_str());
++                    return nullptr;
++                  }
+                 }
+               }
+             }

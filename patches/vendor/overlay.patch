@@ -1,20 +1,47 @@
 diff --git a/overlays.mk b/overlays.mk
-index 271d9fdc501bc671d6a1e34b4f945e75aab4a665..79114a7f8571be3035eb43427b69e6947e38c461 100755
+index 271d9fdc501bc671d6a1e34b4f945e75aab4a665..0962c7996175dcc21f4e0a46982b142a35af1150 100755
 --- a/overlays.mk
 +++ b/overlays.mk
-@@ -14,6 +14,7 @@
+@@ -13,7 +13,10 @@
+ # See the License for the specific language governing permissions and
  # limitations under the License.
  
++TARGET_INCLUDE_CUSTOM_OVERLAYS ?= true
++
  # Fonts
 +ifeq ($(TARGET_INCLUDE_CUSTOM_FONTS),true)
  $(call inherit-product-if-exists, external/google-fonts/arbutus-slab/fonts.mk)
  $(call inherit-product-if-exists, external/google-fonts/arvo/fonts.mk)
  $(call inherit-product-if-exists, external/google-fonts/lato/fonts.mk)
-@@ -81,6 +82,7 @@ PRODUCT_PACKAGES += \
+@@ -81,8 +84,10 @@ PRODUCT_PACKAGES += \
      FontSpaceGroteskOverlay \
      FontTrebuchetOverlay \
      FontTsanjerJinkaiOverlay
 +endif
  
  # Icon shapes
++ifeq ($(TARGET_INCLUDE_CUSTOM_OVERLAYS),true)
  PRODUCT_PACKAGES += \
+     IconShapeArchOverlay \
+     IconShapeFourSidedCookieOverlay \
+@@ -105,6 +110,7 @@ PRODUCT_PACKAGES += \
+     IconShapeRoundedHexagonOverlay \
+     IconShapeIosOverlay \
+     RohieIconMeowOverlay
++endif
+ 
+ # Other
+ PRODUCT_PACKAGES += \
+@@ -118,6 +124,7 @@ PRODUCT_PACKAGES += \
+     HideClock
+ 
+ # Statusbar Icons
++ifeq ($(TARGET_INCLUDE_CUSTOM_OVERLAYS),true)
+ PRODUCT_PACKAGES += \
+     AcherusSignalOverlay \
+     AcherusSubsSignalGOverlay \
+@@ -220,3 +227,4 @@ PRODUCT_PACKAGES += \
+     NavbarKronicOverlay \
+     NavbarDoraOverlay \
+     NavbarPDOverlay
++endif

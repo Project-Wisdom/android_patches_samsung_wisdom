@@ -212,7 +212,7 @@ index c117b0e46ecdd518f1fcb8545245a9285571493a..6619773911598088231f4dd761b5d855
  endif
  
 diff --git a/config/common.mk b/config/common.mk
-index 0b2437e0377b58d6ad6aada918a7a23b7d1c5004..1a45245b1452752133ac895202eb0df887a9f874 100644
+index 0b2437e0377b58d6ad6aada918a7a23b7d1c5004..be8e98a418b2cadac2b7a66d3fcff1eb43be3036 100644
 --- a/config/common.mk
 +++ b/config/common.mk
 @@ -13,11 +13,14 @@ PRODUCT_BRAND ?= DerpFest
@@ -238,7 +238,25 @@ index 0b2437e0377b58d6ad6aada918a7a23b7d1c5004..1a45245b1452752133ac895202eb0df8
  
  ifeq ($(PRODUCT_IS_ATV),true)
  ifeq ($(PRODUCT_ATV_CLIENTID_BASE),)
-@@ -259,8 +263,10 @@ PRODUCT_COPY_FILES += \
+@@ -177,11 +181,16 @@ PRODUCT_PACKAGES += \
+ endif
+ 
+ PRODUCT_PACKAGES += \
+-    DerpFest-SettingsProvider \
++    DerpFest-SettingsProvider
++
++TARGET_INCLUDE_UPDATER ?= true
++ifeq ($(TARGET_INCLUDE_UPDATER),true)
++PRODUCT_PACKAGES += \
+     Updater
+ 
+ PRODUCT_COPY_FILES += \
+     vendor/lineage/prebuilt/common/etc/init/init.derpfest-updater.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init.derpfest-updater.rc
++endif
+ 
+ # Config
+ PRODUCT_PACKAGES += \
+@@ -259,8 +268,10 @@ PRODUCT_COPY_FILES += \
  # Overlay
  PRODUCT_PACKAGES += \
      FrameworkOverlayCustom \
@@ -250,7 +268,7 @@ index 0b2437e0377b58d6ad6aada918a7a23b7d1c5004..1a45245b1452752133ac895202eb0df8
  
  # OverlayFS
  PRODUCT_PACKAGES_DEBUG += \
-@@ -271,8 +277,10 @@ PRODUCT_PACKAGES += \
+@@ -271,8 +282,10 @@ PRODUCT_PACKAGES += \
      rsync
  
  # Google Assistant
@@ -261,8 +279,42 @@ index 0b2437e0377b58d6ad6aada918a7a23b7d1c5004..1a45245b1452752133ac895202eb0df8
  
  # Storage manager
  PRODUCT_PRODUCT_PROPERTIES += \
+@@ -307,12 +320,16 @@ endif
+ # SystemUI
+ PRODUCT_DEXPREOPT_SPEED_APPS += \
+     CarSystemUI \
+-    GameSpace \
+     Launcher3QuickStep \
+     Settings \
+     SystemUI \
+     SystemUIFundamental
+ 
++ifneq ($(TARGET_INCLUDE_GAMESPACE),false)
++PRODUCT_DEXPREOPT_SPEED_APPS += \
++    GameSpace
++endif
++
+ PRODUCT_PRODUCT_PROPERTIES += \
+     dalvik.vm.systemuicompilerfilter=speed
+ 
+diff --git a/config/common_mobile.mk b/config/common_mobile.mk
+index 3473e5c198c9c458f3743d786329ae322180a307..1158f31258d8ef3f6c16bb8e8644e639ff38a335 100644
+--- a/config/common_mobile.mk
++++ b/config/common_mobile.mk
+@@ -54,8 +54,11 @@ PRODUCT_PRODUCT_PROPERTIES += \
+     media.recorder.show_manufacturer_and_model=true
+ 
+ # SystemUI plugins
++TARGET_INCLUDE_QUICK_ACCESS_WALLET ?= true
++ifeq ($(TARGET_INCLUDE_QUICK_ACCESS_WALLET),true)
+ PRODUCT_PACKAGES += \
+     QuickAccessWallet
++endif
+ 
+ # TextClassifier
+ PRODUCT_PACKAGES += \
 diff --git a/config/derpfest.mk b/config/derpfest.mk
-index a437245cc1f09d2603bd0331cc5b18ad7fd1da3e..d11d2f5d3f391832fb8a08a6b02b81a37eadf06d 100644
+index a437245cc1f09d2603bd0331cc5b18ad7fd1da3e..92ecbd426a432ae910fea8cbeb2095397a101e1d 100644
 --- a/config/derpfest.mk
 +++ b/config/derpfest.mk
 @@ -1,5 +1,9 @@
@@ -313,18 +365,82 @@ index a437245cc1f09d2603bd0331cc5b18ad7fd1da3e..d11d2f5d3f391832fb8a08a6b02b81a3
  
  # Accord
  TARGET_INCLUDE_ACCORD ?= true
-@@ -71,7 +81,6 @@ PRODUCT_PACKAGES += \
-     AxThemeStore \
-     BatteryStatsViewer \
-     DerpWalls \
+@@ -64,27 +74,79 @@ PRODUCT_PACKAGES += LMODroidEdgeCutout
+ endif
+ 
+ # Extra packages
++TARGET_INCLUDE_ACCESSCARD ?= true
++ifeq ($(TARGET_INCLUDE_ACCESSCARD),true)
+ $(call inherit-product-if-exists, packages/apps/AccessCard/config/accesscard.mk)
++endif
+ 
+ PRODUCT_PACKAGES += \
+-    ANGLE \
+-    AxThemeStore \
+-    BatteryStatsViewer \
+-    DerpWalls \
 -    FossifyGallery \
-     GameSpace \
-     LMOFreeform \
-     LMOFreeformSidebar \
-@@ -81,10 +90,19 @@ PRODUCT_PACKAGES += \
-     Prospect \
+-    GameSpace \
+-    LMOFreeform \
+-    LMOFreeformSidebar \
+-    LMOSystemUIClock \
+-    Miniature \
+-    OmniStyle \
+-    Prospect \
      SystemUIFundamental
  
++TARGET_INCLUDE_ANGLE ?= true
++ifeq ($(TARGET_INCLUDE_ANGLE),true)
++PRODUCT_PACKAGES += ANGLE
++endif
++
++TARGET_INCLUDE_AXTHEMESTORE ?= true
++ifeq ($(TARGET_INCLUDE_AXTHEMESTORE),true)
++PRODUCT_PACKAGES += AxThemeStore
++endif
++
++TARGET_INCLUDE_BATTERY_STATS_VIEWER ?= true
++ifeq ($(TARGET_INCLUDE_BATTERY_STATS_VIEWER),true)
++PRODUCT_PACKAGES += BatteryStatsViewer
++endif
++
++TARGET_INCLUDE_DERPWALLS ?= true
++ifeq ($(TARGET_INCLUDE_DERPWALLS),true)
++PRODUCT_PACKAGES += DerpWalls
++endif
++
++TARGET_INCLUDE_GAMESPACE ?= true
++ifeq ($(TARGET_INCLUDE_GAMESPACE),true)
++PRODUCT_PACKAGES += GameSpace
++endif
++
++TARGET_INCLUDE_LMOFREEFORM ?= true
++ifeq ($(TARGET_INCLUDE_LMOFREEFORM),true)
++PRODUCT_PACKAGES += \
++    LMOFreeform \
++    LMOFreeformSidebar
++endif
++
++TARGET_INCLUDE_LMO_SYSTEMUI_CLOCK ?= true
++ifeq ($(TARGET_INCLUDE_LMO_SYSTEMUI_CLOCK),true)
++PRODUCT_PACKAGES += LMOSystemUIClock
++endif
++
++TARGET_INCLUDE_MINIATURE ?= true
++ifeq ($(TARGET_INCLUDE_MINIATURE),true)
++PRODUCT_PACKAGES += Miniature
++endif
++
++TARGET_INCLUDE_OMNISTYLE ?= true
++ifeq ($(TARGET_INCLUDE_OMNISTYLE),true)
++PRODUCT_PACKAGES += OmniStyle
++endif
++
++TARGET_INCLUDE_PROSPECT ?= true
++ifeq ($(TARGET_INCLUDE_PROSPECT),true)
++PRODUCT_PACKAGES += Prospect
++endif
++
 +# Fossify Gallery is part of the default DerpFest app set, but can be omitted
 +# by targets that already provide another gallery frontend.
 +TARGET_INCLUDE_FOSSIFY_GALLERY ?= true
@@ -341,7 +457,7 @@ index a437245cc1f09d2603bd0331cc5b18ad7fd1da3e..d11d2f5d3f391832fb8a08a6b02b81a3
  
  # ColumbusService
  ifneq ($(TARGET_SUPPORTS_QUICK_TAP),false)
-@@ -104,17 +122,16 @@ ifeq ($(TARGET_FACE_UNLOCK_SUPPORTED),true)
+@@ -104,25 +166,29 @@ ifeq ($(TARGET_FACE_UNLOCK_SUPPORTED),true)
      PRODUCT_COPY_FILES += \
          frameworks/native/data/etc/android.hardware.biometrics.face.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.hardware.biometrics.face.xml
  else
@@ -359,9 +475,12 @@ index a437245cc1f09d2603bd0331cc5b18ad7fd1da3e..d11d2f5d3f391832fb8a08a6b02b81a3
 -WITH_GMS := true
 -
  # DerpFest Clocks
++TARGET_INCLUDE_DERPFEST_CLOCKS ?= true
++ifeq ($(TARGET_INCLUDE_DERPFEST_CLOCKS),true)
  $(call inherit-product, packages/apps/DerpFestClocks/clocks.mk)
++endif
  
-@@ -122,7 +139,9 @@ $(call inherit-product, packages/apps/DerpFestClocks/clocks.mk)
+ # Pixel Clocks
  $(call inherit-product, vendor/pixel/clocks/products/clocks.mk)
  
  # Pixel GMS

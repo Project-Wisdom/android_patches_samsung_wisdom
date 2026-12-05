@@ -41,3 +41,65 @@ index 281eebf9056c2fc718f4a57436bbba60c6e7fed1..68fc9f1a8c2610f500dabb90fa9173df
  
    // Verify and install the contents of the package.
    ui->Print("Installing update...\n");
+diff --git a/recovery_main.cpp b/recovery_main.cpp
+index 4d1afa4a13932767c6c0acd68e3cd08fde18a738..28b28d77f4127b7b0d0895e29b72486d638f4887 100644
+--- a/recovery_main.cpp
++++ b/recovery_main.cpp
+@@ -353,10 +353,56 @@ static void redirect_stdio(const char* filename) {
+   }
+ }
+ 
++[[noreturn]] static void run_wisdom_diagnostic_mode() {
++  static constexpr const char* kDefaultLibRecoveryUIExt = "librecovery_ui_ext.so";
++  void* librecovery_ui_ext = dlopen(kDefaultLibRecoveryUIExt, RTLD_NOW);
++
++  using MakeDeviceType = decltype(&make_device);
++  MakeDeviceType make_device_func = nullptr;
++  if (librecovery_ui_ext == nullptr) {
++    LOG(ERROR) << "Failed to dlopen " << kDefaultLibRecoveryUIExt << ": " << dlerror();
++  } else {
++    reinterpret_cast<void*&>(make_device_func) = dlsym(librecovery_ui_ext, "make_device");
++    if (make_device_func == nullptr) {
++      LOG(ERROR) << "Failed to dlsym make_device: " << dlerror();
++    }
++  }
++
++  Device* device = make_device_func == nullptr ? make_device() : (*make_device_func)();
++  if (device == nullptr || device->GetUI() == nullptr) {
++    LOG(ERROR) << "Failed to create the recovery UI for diagnostic mode";
++  } else {
++    ui = device->GetUI();
++    ui->SetEnableReboot(false);
++    if (!ui->Init(DEFAULT_LOCALE)) {
++      LOG(ERROR) << "Failed to initialize the recovery UI for diagnostic mode";
++    } else {
++      ui->SetBackground(RecoveryUI::NONE);
++      ui->SetProgressType(RecoveryUI::EMPTY);
++      ui->ShowText(true);
++      ui->Print("Wisdom diagnostic mode; storage untouched; ADB shell\n");
++    }
++  }
++
++  // Stay in diagnostic mode even if UI initialization failed; no recovery action loop is started.
++  while (true) {
++    std::this_thread::sleep_for(std::chrono::hours(24));
++  }
++}
++
+ int main(int argc, char** argv) {
++  const bool wisdom_diagnostic_mode =
++      android::base::GetProperty("ro.wisdom.recovery.diagnostic", "") == "1";
++
+   // We don't have logcat yet under recovery; so we'll print error on screen and log to stdout
+   // (which is redirected to recovery.log) as we used to do.
+-  android::base::InitLogging(argv, &UiLogger);
++  android::base::InitLogging(argv,
++                             wisdom_diagnostic_mode ? &android::base::StdioLogger : &UiLogger);
++
++  if (wisdom_diagnostic_mode) {
++    redirect_stdio(Paths::Get().temporary_log_file().c_str());
++    run_wisdom_diagnostic_mode();
++  }
+ 
+   // Take last pmsg contents and rewrite it to the current pmsg session.
+   static constexpr const char filter[] = "recovery/";

@@ -11,3 +11,25 @@ index 7ef90392dd8c9959dfad4a6d5ccb7a998966a910..8dd0c5a2f9feaf31c7ba24fabec53f9c
          default: [],
      }),
      srcs: [
+diff --git a/aidl/vibrator/Vibrator.cpp b/aidl/vibrator/Vibrator.cpp
+index 0c9adac98f861996b85a66274cc68a8abcee7f1a..15f5c767cf7caaee3130fc9c322df3a4f947292d 100644
+--- a/aidl/vibrator/Vibrator.cpp
++++ b/aidl/vibrator/Vibrator.cpp
+@@ -18,6 +18,7 @@ extern "C" {
+ #include <fstream>
+ #include <iostream>
+ #include <map>
++#include <system_error>
+ #include <thread>
+ 
+ #include <linux/input.h>
+@@ -100,7 +101,8 @@ Vibrator::Vibrator() {
+         CP_TRIGGER_EFFECTS[Effect::TEXTURE_TICK].durationMs =
+                 getIntProperty("texture_tick" + kVibratorPropDuration, 5);
+     } else {
+-        for (const auto& file : std::filesystem::directory_iterator("/dev/input")) {
++        std::error_code ec;
++        for (const auto& file : std::filesystem::directory_iterator("/dev/input", ec)) {
+             auto fd = open(file.path().c_str(), O_RDWR);
+             if (fd != -1) {
+                 char name[32];
