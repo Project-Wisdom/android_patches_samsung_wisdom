@@ -47,7 +47,7 @@
       "upstream": "https://github.com/DerpFest-AOSP/android_frameworks_base",
       "base_commit": "f3db14c44c408d02fe0da774a3849aa28735f692",
       "patch": "patches/frameworks/base.patch",
-      "sha256": "8bfa7ac2a81a4d92d07deb1991887a886582306b79f0aff0b463b7f0b79033e4",
+      "sha256": "74f3a034b3db468b706db068964886de21bdb2a5ef53a7757c908fc19a958c57",
       "files": 17
     },
     {

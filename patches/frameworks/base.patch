@@ -552,7 +552,7 @@ index 396fcc78367af0737cd5b95f50f329c20641807c..c5ac87ece226e5848bf018e762d84f90
                  if (iconPkg == null || iconPkg.contains("systemui") || !newIconStyle) {
                      iconColor = ((StatusBarIconView) view).getStaticDrawableColor();
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
-index 5f5ab49446108475ed24109b22beb44b8dbb7bb1..379a940c102e58e2e251c933d3be5403bb0ea457 100644
+index 5f5ab49446108475ed24109b22beb44b8dbb7bb1..ebfe864bb340f592fb25ff312166e97254118a0a 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
 @@ -5,8 +5,13 @@
@@ -569,17 +569,29 @@ index 5f5ab49446108475ed24109b22beb44b8dbb7bb1..379a940c102e58e2e251c933d3be5403
  import android.os.UserHandle;
  import android.provider.Settings;
  import android.text.TextUtils;
-@@ -23,23 +28,91 @@ public final class StatusBarIconTintHelper {
+@@ -23,51 +28,145 @@ public final class StatusBarIconTintHelper {
      /** Sentinel for Settings.System integer color when unset (ColorPicker uses int ARGB). */
      private static final int CUSTOM_COLOR_UNSET = Integer.MIN_VALUE;
  
++    /** Immutable atomic snapshot of tint mode and custom ARGB color for a single user/generation. */
++    public static final class TintSnapshot {
++        public final int userId;
++        public final int generation;
++        public final int mode;
++        public final int customColor;
++
++        TintSnapshot(int userId, int generation, int mode, int customColor) {
++            this.userId = userId;
++            this.generation = generation;
++            this.mode = mode;
++            this.customColor = customColor;
++        }
++    }
++
 +    private static final Object sLock = new Object();
 +    private static volatile boolean sObserverRegistered;
-+    private static int sCacheGeneration;
-+    private static int sCachedModeUserId = UserHandle.USER_NULL;
-+    private static int sCachedMode = MODE_UNSET;
-+    private static int sCachedColorUserId = UserHandle.USER_NULL;
-+    private static int sCachedColor = Color.WHITE;
++    private static volatile int sCacheGeneration;
++    private static volatile TintSnapshot sSnapshot;
 +
 +    private static void ensureObserverRegistered(Context context) {
 +        if (sObserverRegistered) {
@@ -618,27 +630,30 @@ index 5f5ab49446108475ed24109b22beb44b8dbb7bb1..379a940c102e58e2e251c933d3be5403
 +    private static void invalidateCache() {
 +        synchronized (sLock) {
 +            sCacheGeneration++;
-+            sCachedModeUserId = UserHandle.USER_NULL;
-+            sCachedMode = MODE_UNSET;
-+            sCachedColorUserId = UserHandle.USER_NULL;
-+            sCachedColor = Color.WHITE;
++            sSnapshot = null;
 +        }
 +    }
 +
      /**
-      * Returns {@link #MODE_SYSTEM}, {@link #MODE_ACCENT}, or {@link #MODE_CUSTOM}. If the new
-      * setting was never written, falls back to {@link Settings.System#TINT_STATUSBAR_ICONS_WITH_ACCENT}.
+-     * Returns {@link #MODE_SYSTEM}, {@link #MODE_ACCENT}, or {@link #MODE_CUSTOM}. If the new
+-     * setting was never written, falls back to {@link Settings.System#TINT_STATUSBAR_ICONS_WITH_ACCENT}.
++     * Returns an immutable, mutually consistent snapshot of tint mode and custom color for the
++     * current user. Steady-state calls are lock-free with zero Binder IPCs.
       */
-     public static int getMode(Context context) {
+-    public static int getMode(Context context) {
++    public static TintSnapshot getSnapshot(Context context) {
 +        ensureObserverRegistered(context);
 +        final int userId = ActivityManager.getCurrentUser();
-+        final int gen;
-+        synchronized (sLock) {
-+            if (sCachedModeUserId == userId) {
-+                return sCachedMode;
-+            }
-+            gen = sCacheGeneration;
++        final TintSnapshot cached = sSnapshot;
++        final int gen = sCacheGeneration;
++        if (cached != null && cached.userId == userId && cached.generation == gen) {
++            return cached;
 +        }
++        return loadAndPublishSnapshot(context, userId);
++    }
++
++    private static TintSnapshot loadAndPublishSnapshot(Context context, int userId) {
++        final int expectedGen = sCacheGeneration;
 +        final ContentResolver resolver = context.getContentResolver();
          int mode = Settings.System.getIntForUser(
 -                context.getContentResolver(),
@@ -657,29 +672,15 @@ index 5f5ab49446108475ed24109b22beb44b8dbb7bb1..379a940c102e58e2e251c933d3be5403
 -            return legacyAccent ? MODE_ACCENT : MODE_SYSTEM;
 +                    userId) == 1;
 +            mode = legacyAccent ? MODE_ACCENT : MODE_SYSTEM;
-+        }
-+        synchronized (sLock) {
-+            if (sCacheGeneration == gen) {
-+                sCachedModeUserId = userId;
-+                sCachedMode = mode;
-+            }
          }
-         return mode;
-     }
-@@ -49,25 +122,43 @@ public final class StatusBarIconTintHelper {
-      * and integer ARGB as stored by {@code ColorPickerSystemPreference}.
-      */
-     public static int getCustomColorArgb(Context context) {
-+        ensureObserverRegistered(context);
-+        final int userId = ActivityManager.getCurrentUser();
-+        final int gen;
-+        synchronized (sLock) {
-+            if (sCachedColorUserId == userId) {
-+                return sCachedColor;
-+            }
-+            gen = sCacheGeneration;
-+        }
-+        final ContentResolver resolver = context.getContentResolver();
+-        return mode;
+-    }
+ 
+-    /**
+-     * ARGB color used when mode is {@link #MODE_CUSTOM}. Supports hex strings (e.g. {@code #FFFFFF})
+-     * and integer ARGB as stored by {@code ColorPickerSystemPreference}.
+-     */
+-    public static int getCustomColorArgb(Context context) {
 +        int color = Color.WHITE;
          String raw = Settings.System.getStringForUser(
 -                context.getContentResolver(),
@@ -712,14 +713,33 @@ index 5f5ab49446108475ed24109b22beb44b8dbb7bb1..379a940c102e58e2e251c933d3be5403
 -                UserHandle.USER_CURRENT);
 -        if (asInt != CUSTOM_COLOR_UNSET) {
 -            return asInt;
++
++        final TintSnapshot fresh = new TintSnapshot(userId, expectedGen, mode, color);
 +        synchronized (sLock) {
-+            if (sCacheGeneration == gen) {
-+                sCachedColorUserId = userId;
-+                sCachedColor = color;
++            if (sObserverRegistered
++                    && sCacheGeneration == expectedGen
++                    && ActivityManager.getCurrentUser() == userId) {
++                sSnapshot = fresh;
 +            }
          }
 -        return Color.WHITE;
-+        return color;
++        return fresh;
++    }
++
++    /**
++     * Returns {@link #MODE_SYSTEM}, {@link #MODE_ACCENT}, or {@link #MODE_CUSTOM}. If the new
++     * setting was never written, falls back to {@link Settings.System#TINT_STATUSBAR_ICONS_WITH_ACCENT}.
++     */
++    public static int getMode(Context context) {
++        return getSnapshot(context).mode;
++    }
++
++    /**
++     * ARGB color used when mode is {@link #MODE_CUSTOM}. Supports hex strings (e.g. {@code #FFFFFF})
++     * and integer ARGB as stored by {@code ColorPickerSystemPreference}.
++     */
++    public static int getCustomColorArgb(Context context) {
++        return getSnapshot(context).customColor;
      }
  }
 diff --git a/services/core/java/com/android/server/am/CachedAppOptimizer.java b/services/core/java/com/android/server/am/CachedAppOptimizer.java
