@@ -364,6 +364,50 @@ index f1bc282f54684a30f82fe0bcccc0814bcd8861c9..394cc53a950c050c48225dcf0426c5e8
              applicationScope.launch {
                  keyguardTransitionInteractor.isFinishedIn(KeyguardState.LOCKSCREEN).collect {
                      currentlyInLockscreen ->
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
+index c2bbfbe9bc4d37e1dd42738a4ba1d166d23974c7..1493b04ce98c186d8e7c1eb8692be090230b7d9e 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
++++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
+@@ -306,6 +306,8 @@ public final class NotificationPanelViewController implements
+      */
+     public static final float SHADE_BACK_ANIM_MIN_SCALE = 0.9f;
+     private final ShadeTouchableRegionManager mShadeTouchableRegionManager;
++    private final Rect mLastGestureExclusionRect = new Rect();
++    private boolean mHasAppliedGestureExclusionRect;
+     private final Resources mResources;
+     private final KeyguardStateController mKeyguardStateController;
+     private final SysuiStatusBarStateController mStatusBarStateController;
+@@ -1187,18 +1189,25 @@ public final class NotificationPanelViewController implements
+ 
+     private void updateGestureExclusionRect() {
+         Rect exclusionRect = calculateGestureExclusionRect();
++        if (mHasAppliedGestureExclusionRect && mLastGestureExclusionRect.equals(exclusionRect)) {
++            return;
++        }
++        mLastGestureExclusionRect.set(exclusionRect);
++        mHasAppliedGestureExclusionRect = true;
+         mView.setSystemGestureExclusionRects(exclusionRect.isEmpty() ? Collections.emptyList()
+-                : Collections.singletonList(exclusionRect));
++                : Collections.singletonList(new Rect(exclusionRect)));
+     }
+ 
+     private Rect calculateGestureExclusionRect() {
+-        Rect exclusionRect = null;
++        if (!isFullyCollapsed()) {
++            return EMPTY_RECT;
++        }
+         Region touchableRegion = mShadeTouchableRegionManager.calculateTouchableRegion();
+-        if (isFullyCollapsed() && touchableRegion != null) {
++        if (touchableRegion != null) {
+             // Note: The manager also calculates the non-pinned touchable region
+-            exclusionRect = touchableRegion.getBounds();
++            return touchableRegion.getBounds();
+         }
+-        return exclusionRect != null ? exclusionRect : EMPTY_RECT;
++        return EMPTY_RECT;
+     }
+ 
+     private void setIsFullWidth(boolean isFullWidth) {
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt b/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
 index 654e432e985fab1c3d8f2c63ac1a0213a5e46d62..9f85e1bb55a2d12ec4a49fbebbfbaa6806850d8d 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
@@ -400,6 +444,284 @@ index 654e432e985fab1c3d8f2c63ac1a0213a5e46d62..9f85e1bb55a2d12ec4a49fbebbfbaa68
              Color.BLACK
          } else {
              context.getColor(R.color.shade_panel_fallback)
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java
+index 396fcc78367af0737cd5b95f50f329c20641807c..c5ac87ece226e5848bf018e762d84f906cd692fb 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java
+@@ -17,12 +17,16 @@ package com.android.systemui.statusbar.phone;
+ 
+ import static com.android.systemui.Flags.physicalNotificationMovement;
+ 
++import android.app.ActivityManager;
+ import android.content.Context;
+ import android.content.res.Configuration;
++import android.database.ContentObserver;
+ import android.graphics.Canvas;
+ import android.graphics.Color;
+ import android.graphics.Paint;
+ import android.graphics.drawable.Icon;
++import android.os.Handler;
++import android.os.Looper;
+ import android.os.UserHandle;
+ import android.provider.Settings;
+ import android.util.AttributeSet;
+@@ -131,13 +135,65 @@ public class NotificationIconContainer extends ViewGroup {
+     private int mThemedTextColorPrimaryInverse;
+     private boolean mUseIncreasedIconScale;
+     private String mLogTag = "none";
++    private boolean mColoredIcons;
++    private int mColoredIconsUserId = UserHandle.USER_NULL;
++    private boolean mColoredIconsObserverRegistered;
++    private final ContentObserver mColoredIconsObserver =
++            new ContentObserver(new Handler(Looper.getMainLooper())) {
++                @Override
++                public void onChange(boolean selfChange) {
++                    refreshColoredIconsSetting();
++                }
++            };
+ 
+     public NotificationIconContainer(Context context, AttributeSet attrs) {
+         super(context, attrs);
+         initResources();
++        refreshColoredIconsSetting();
+         setWillNotDraw(!(DEBUG || DEBUG_OVERFLOW));
+     }
+ 
++    private void refreshColoredIconsSetting() {
++        final int userId = ActivityManager.getCurrentUser();
++        mColoredIconsUserId = userId;
++        mColoredIcons = Settings.System.getIntForUser(
++                getContext().getContentResolver(),
++                Settings.System.STATUSBAR_COLORED_ICONS,
++                0,
++                userId) == 1;
++    }
++
++    private boolean isColoredIconsEnabled() {
++        final int userId = ActivityManager.getCurrentUser();
++        if (!mColoredIconsObserverRegistered || mColoredIconsUserId != userId) {
++            refreshColoredIconsSetting();
++        }
++        return mColoredIcons;
++    }
++
++    @Override
++    protected void onAttachedToWindow() {
++        super.onAttachedToWindow();
++        if (!mColoredIconsObserverRegistered) {
++            getContext().getContentResolver().registerContentObserver(
++                    Settings.System.getUriFor(Settings.System.STATUSBAR_COLORED_ICONS),
++                    false,
++                    mColoredIconsObserver,
++                    UserHandle.USER_ALL);
++            mColoredIconsObserverRegistered = true;
++        }
++        refreshColoredIconsSetting();
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        if (mColoredIconsObserverRegistered) {
++            getContext().getContentResolver().unregisterContentObserver(mColoredIconsObserver);
++            mColoredIconsObserverRegistered = false;
++        }
++        super.onDetachedFromWindow();
++    }
++
+     private void initResources() {
+         mDotPadding = getResources().getDimensionPixelSize(R.dimen.overflow_icon_dot_padding);
+         int staticDotRadius = getResources().getDimensionPixelSize(R.dimen.overflow_dot_radius);
+@@ -760,8 +816,7 @@ public class NotificationIconContainer extends ViewGroup {
+                     }
+                 }
+                 icon.setVisibleState(visibleState, animationsAllowed);
+-                boolean newIconStyle = Settings.System.getIntForUser(getContext().getContentResolver(),
+-                            Settings.System.STATUSBAR_COLORED_ICONS, 0, UserHandle.USER_CURRENT) == 1;
++                boolean newIconStyle = isColoredIconsEnabled();
+                 String iconPkg = icon.getStatusBarIcon() != null ? icon.getStatusBarIcon().pkg : null;
+                 if (iconPkg == null || iconPkg.contains("systemui") || !newIconStyle) {
+                     if (mOverrideIconColor) {
+@@ -800,8 +855,7 @@ public class NotificationIconContainer extends ViewGroup {
+             super.initFrom(view);
+             if (view instanceof StatusBarIconView) {
+                 StatusBarIconView icon = (StatusBarIconView) view;
+-                boolean newIconStyle = Settings.System.getIntForUser(getContext().getContentResolver(),
+-                            Settings.System.STATUSBAR_COLORED_ICONS, 0, UserHandle.USER_CURRENT) == 1;
++                boolean newIconStyle = isColoredIconsEnabled();
+                 String iconPkg = icon.getStatusBarIcon() != null ? icon.getStatusBarIcon().pkg : null;
+                 if (iconPkg == null || iconPkg.contains("systemui") || !newIconStyle) {
+                     iconColor = ((StatusBarIconView) view).getStaticDrawableColor();
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
+index 5f5ab49446108475ed24109b22beb44b8dbb7bb1..379a940c102e58e2e251c933d3be5403bb0ea457 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
+@@ -5,8 +5,13 @@
+ 
+ package com.android.systemui.statusbar.phone;
+ 
++import android.app.ActivityManager;
++import android.content.ContentResolver;
+ import android.content.Context;
++import android.database.ContentObserver;
+ import android.graphics.Color;
++import android.os.Handler;
++import android.os.Looper;
+ import android.os.UserHandle;
+ import android.provider.Settings;
+ import android.text.TextUtils;
+@@ -23,23 +28,91 @@ public final class StatusBarIconTintHelper {
+     /** Sentinel for Settings.System integer color when unset (ColorPicker uses int ARGB). */
+     private static final int CUSTOM_COLOR_UNSET = Integer.MIN_VALUE;
+ 
++    private static final Object sLock = new Object();
++    private static volatile boolean sObserverRegistered;
++    private static int sCacheGeneration;
++    private static int sCachedModeUserId = UserHandle.USER_NULL;
++    private static int sCachedMode = MODE_UNSET;
++    private static int sCachedColorUserId = UserHandle.USER_NULL;
++    private static int sCachedColor = Color.WHITE;
++
++    private static void ensureObserverRegistered(Context context) {
++        if (sObserverRegistered) {
++            return;
++        }
++        final Context appContext = context.getApplicationContext();
++        final ContentResolver resolver =
++                (appContext != null ? appContext : context).getContentResolver();
++        if (resolver == null) {
++            return;
++        }
++        synchronized (sLock) {
++            if (sObserverRegistered) {
++                return;
++            }
++            final ContentObserver observer =
++                    new ContentObserver(new Handler(Looper.getMainLooper())) {
++                        @Override
++                        public void onChange(boolean selfChange) {
++                            invalidateCache();
++                        }
++                    };
++            resolver.registerContentObserver(
++                    Settings.System.getUriFor(Settings.System.STATUSBAR_ICON_TINT_MODE),
++                    false, observer, UserHandle.USER_ALL);
++            resolver.registerContentObserver(
++                    Settings.System.getUriFor(Settings.System.TINT_STATUSBAR_ICONS_WITH_ACCENT),
++                    false, observer, UserHandle.USER_ALL);
++            resolver.registerContentObserver(
++                    Settings.System.getUriFor(Settings.System.STATUSBAR_ICON_TINT_CUSTOM_COLOR),
++                    false, observer, UserHandle.USER_ALL);
++            sObserverRegistered = true;
++        }
++    }
++
++    private static void invalidateCache() {
++        synchronized (sLock) {
++            sCacheGeneration++;
++            sCachedModeUserId = UserHandle.USER_NULL;
++            sCachedMode = MODE_UNSET;
++            sCachedColorUserId = UserHandle.USER_NULL;
++            sCachedColor = Color.WHITE;
++        }
++    }
++
+     /**
+      * Returns {@link #MODE_SYSTEM}, {@link #MODE_ACCENT}, or {@link #MODE_CUSTOM}. If the new
+      * setting was never written, falls back to {@link Settings.System#TINT_STATUSBAR_ICONS_WITH_ACCENT}.
+      */
+     public static int getMode(Context context) {
++        ensureObserverRegistered(context);
++        final int userId = ActivityManager.getCurrentUser();
++        final int gen;
++        synchronized (sLock) {
++            if (sCachedModeUserId == userId) {
++                return sCachedMode;
++            }
++            gen = sCacheGeneration;
++        }
++        final ContentResolver resolver = context.getContentResolver();
+         int mode = Settings.System.getIntForUser(
+-                context.getContentResolver(),
++                resolver,
+                 Settings.System.STATUSBAR_ICON_TINT_MODE,
+                 MODE_UNSET,
+-                UserHandle.USER_CURRENT);
++                userId);
+         if (mode == MODE_UNSET) {
+             boolean legacyAccent = Settings.System.getIntForUser(
+-                    context.getContentResolver(),
++                    resolver,
+                     Settings.System.TINT_STATUSBAR_ICONS_WITH_ACCENT,
+                     0,
+-                    UserHandle.USER_CURRENT) == 1;
+-            return legacyAccent ? MODE_ACCENT : MODE_SYSTEM;
++                    userId) == 1;
++            mode = legacyAccent ? MODE_ACCENT : MODE_SYSTEM;
++        }
++        synchronized (sLock) {
++            if (sCacheGeneration == gen) {
++                sCachedModeUserId = userId;
++                sCachedMode = mode;
++            }
+         }
+         return mode;
+     }
+@@ -49,25 +122,43 @@ public final class StatusBarIconTintHelper {
+      * and integer ARGB as stored by {@code ColorPickerSystemPreference}.
+      */
+     public static int getCustomColorArgb(Context context) {
++        ensureObserverRegistered(context);
++        final int userId = ActivityManager.getCurrentUser();
++        final int gen;
++        synchronized (sLock) {
++            if (sCachedColorUserId == userId) {
++                return sCachedColor;
++            }
++            gen = sCacheGeneration;
++        }
++        final ContentResolver resolver = context.getContentResolver();
++        int color = Color.WHITE;
+         String raw = Settings.System.getStringForUser(
+-                context.getContentResolver(),
++                resolver,
+                 Settings.System.STATUSBAR_ICON_TINT_CUSTOM_COLOR,
+-                UserHandle.USER_CURRENT);
++                userId);
+         if (!TextUtils.isEmpty(raw) && raw.startsWith("#")) {
+             try {
+-                return Color.parseColor(raw);
++                color = Color.parseColor(raw);
+             } catch (IllegalArgumentException e) {
+-                return Color.WHITE;
++                color = Color.WHITE;
++            }
++        } else {
++            int asInt = Settings.System.getIntForUser(
++                    resolver,
++                    Settings.System.STATUSBAR_ICON_TINT_CUSTOM_COLOR,
++                    CUSTOM_COLOR_UNSET,
++                    userId);
++            if (asInt != CUSTOM_COLOR_UNSET) {
++                color = asInt;
+             }
+         }
+-        int asInt = Settings.System.getIntForUser(
+-                context.getContentResolver(),
+-                Settings.System.STATUSBAR_ICON_TINT_CUSTOM_COLOR,
+-                CUSTOM_COLOR_UNSET,
+-                UserHandle.USER_CURRENT);
+-        if (asInt != CUSTOM_COLOR_UNSET) {
+-            return asInt;
++        synchronized (sLock) {
++            if (sCacheGeneration == gen) {
++                sCachedColorUserId = userId;
++                sCachedColor = color;
++            }
+         }
+-        return Color.WHITE;
++        return color;
+     }
+ }
 diff --git a/services/core/java/com/android/server/am/CachedAppOptimizer.java b/services/core/java/com/android/server/am/CachedAppOptimizer.java
 index 124308b61ef8830e1782dd56dee11ca958671d2c..89048bd6c2711029c2ffb8e978b903ad5034c6b5 100644
 --- a/services/core/java/com/android/server/am/CachedAppOptimizer.java
@@ -451,10 +773,27 @@ index 124308b61ef8830e1782dd56dee11ca958671d2c..89048bd6c2711029c2ffb8e978b903ad
  
          mUseCompaction = DeviceConfig.getBoolean(DeviceConfig.NAMESPACE_ACTIVITY_MANAGER,
 diff --git a/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp b/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
-index 9481b3cd1eaa3f2edfb1126b67cae677430b62d4..b8ac9d30442ddffdfc7b3c752151c2e9389450ee 100644
+index 9481b3cd1eaa3f2edfb1126b67cae677430b62d4..3ef9b6094b55e469846f23e9357fda3a1bd69802 100644
 --- a/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
 +++ b/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
-@@ -469,6 +469,44 @@ static void compactMemcg(int uid, int pid, int compactionFlags) {
+@@ -341,12 +341,15 @@ static int getAnonPageAdvice(const Vma& vma) {
+     bool hasReadFlag = (vma.flags & PROT_READ) > 0;
+     bool hasWriteFlag = (vma.flags & PROT_WRITE) > 0;
+     bool hasExecuteFlag = (vma.flags & PROT_EXEC) > 0;
+-    if ((hasReadFlag || hasWriteFlag) && !hasExecuteFlag) {
++    if ((hasReadFlag || hasWriteFlag) && !hasExecuteFlag && !vma.is_shared) {
+         return MADV_PAGEOUT;
+     }
+     return -1;
+ }
+ static int getAnyPageAdvice(const Vma& vma) {
++    if (vma.is_shared) {
++        return -1;
++    }
+     if (inSystemCompaction == true) {
+         return MADV_PAGEOUT;
+     }
+@@ -469,6 +472,44 @@ static void compactMemcg(int uid, int pid, int compactionFlags) {
      }
  }
  
@@ -499,7 +838,7 @@ index 9481b3cd1eaa3f2edfb1126b67cae677430b62d4..b8ac9d30442ddffdfc7b3c752151c2e9
  // This performs per-process reclaim on all processes belonging to non-app UIDs.
  // For the most part, these are non-zygote processes like Treble HALs, but it
  // also includes zygote-derived processes that run in system UIDs, like bluetooth
-@@ -477,6 +515,9 @@ static void compactMemcg(int uid, int pid, int compactionFlags) {
+@@ -477,6 +518,9 @@ static void compactMemcg(int uid, int pid, int compactionFlags) {
  // time of BOOT_COMPLETE could result in perceptible issues.
  static void com_android_server_am_CachedAppOptimizer_compactSystem(JNIEnv *, jobject) {
      std::unique_ptr<DIR, decltype(&closedir)> proc(opendir("/proc"), closedir);
@@ -509,7 +848,7 @@ index 9481b3cd1eaa3f2edfb1126b67cae677430b62d4..b8ac9d30442ddffdfc7b3c752151c2e9
      struct dirent* current;
      inSystemCompaction = true;
      while ((current = readdir(proc.get()))) {
-@@ -484,9 +525,10 @@ static void com_android_server_am_CachedAppOptimizer_compactSystem(JNIEnv *, job
+@@ -484,9 +528,10 @@ static void com_android_server_am_CachedAppOptimizer_compactSystem(JNIEnv *, job
              continue;
          }
  
@@ -523,7 +862,7 @@ index 9481b3cd1eaa3f2edfb1126b67cae677430b62d4..b8ac9d30442ddffdfc7b3c752151c2e9
              continue;
          }
  
-@@ -503,10 +545,13 @@ static void com_android_server_am_CachedAppOptimizer_compactSystem(JNIEnv *, job
+@@ -503,10 +548,13 @@ static void com_android_server_am_CachedAppOptimizer_compactSystem(JNIEnv *, job
              continue;
          }
  

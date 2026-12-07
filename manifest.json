@@ -47,8 +47,8 @@
       "upstream": "https://github.com/DerpFest-AOSP/android_frameworks_base",
       "base_commit": "f3db14c44c408d02fe0da774a3849aa28735f692",
       "patch": "patches/frameworks/base.patch",
-      "sha256": "8c505f2aa8090e4c4c0fdc1394307fecacc60a65aa33d472f02aae82389b8f5d",
-      "files": 14
+      "sha256": "8bfa7ac2a81a4d92d07deb1991887a886582306b79f0aff0b463b7f0b79033e4",
+      "files": 17
     },
     {
       "project": "hardware/interfaces",
