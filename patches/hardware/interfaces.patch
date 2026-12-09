@@ -1,5 +1,5 @@
 diff --git a/graphics/composer/2.1/default/service.cpp b/graphics/composer/2.1/default/service.cpp
-index 1276d2df7ee940bf55f5833d11edeeceb4b81bd5..1e75895a2586ca044c31c3ef491d50f9b4625634 100644
+index 1276d2df7e..1e75895a25 100644
 --- a/graphics/composer/2.1/default/service.cpp
 +++ b/graphics/composer/2.1/default/service.cpp
 @@ -16,7 +16,9 @@
@@ -34,7 +34,7 @@ index 1276d2df7ee940bf55f5833d11edeeceb4b81bd5..1e75895a2586ca044c31c3ef491d50f9
      android::ProcessState::initWithDriver("/dev/vndbinder");
      android::ProcessState::self()->setThreadPoolMaxThreadCount(4);
 diff --git a/health/utils/libhealthloop/filterPowerSupplyEvents.c b/health/utils/libhealthloop/filterPowerSupplyEvents.c
-index 6f295c70983ad9c03d6bad051ada5f9861790a61..34fd5c444e03bc15995d7dbb8e68119851aa239e 100644
+index 6f295c7098..34fd5c444e 100644
 --- a/health/utils/libhealthloop/filterPowerSupplyEvents.c
 +++ b/health/utils/libhealthloop/filterPowerSupplyEvents.c
 @@ -34,6 +34,8 @@ static long (*bpf_skb_load_bytes)(const struct __sk_buff* skb, int off, void* to

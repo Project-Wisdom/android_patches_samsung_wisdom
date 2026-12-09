@@ -1,5 +1,5 @@
 diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarView.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarView.java
-index 7862a16c45541794571c5ff01b12b8b873051c51..aa28664a488145e693d4187492aa370e0e807e08 100644
+index 7862a16c45..aa28664a48 100644
 --- a/quickstep/src/com/android/launcher3/taskbar/TaskbarView.java
 +++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarView.java
 @@ -806,6 +806,14 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
@@ -69,7 +69,7 @@ index 7862a16c45541794571c5ff01b12b8b873051c51..aa28664a488145e693d4187492aa370e
          traceBegin(TRACE_TAG_APP, "TaskbarView#updateHotseatItems");
          int numViewsAnimated = 0;
 diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java
-index 1c258d93e9d963e97859fac773ae304fac364ff2..ee9280d1ca8da07e784e899560fed7e02c4f50f2 100644
+index 1c258d93e9..ee9280d1ca 100644
 --- a/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java
 +++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java
 @@ -1393,7 +1393,14 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
@@ -89,10 +89,10 @@ index 1c258d93e9d963e97859fac773ae304fac364ff2..ee9280d1ca8da07e784e899560fed7e0
          if (mBubbleControllers != null) {
              int bubbleBarMaxHeight = mBubbleControllers.bubbleBarViewController
 diff --git a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
-index f4df5f5ba67d9e5266dc4ea1a1e3ada5cc0fec66..b933ae98cf36c5f1cef90e0d514fa8bb4226e0cd 100644
+index 7322b27c7f..9389a3b4d3 100644
 --- a/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
 +++ b/quickstep/src/com/android/quickstep/util/ScalingWorkspaceRevealAnim.kt
-@@ -50,6 +50,7 @@ import com.android.launcher3.states.StateAnimationConfig.SKIP_OVERVIEW
+@@ -51,6 +51,7 @@ import com.android.launcher3.states.StateAnimationConfig.SKIP_OVERVIEW
  import com.android.launcher3.states.StateAnimationConfig.SKIP_SCRIM
  import com.android.launcher3.uioverrides.QuickstepLauncher
  import com.android.quickstep.views.RecentsView
@@ -100,18 +100,21 @@ index f4df5f5ba67d9e5266dc4ea1a1e3ada5cc0fec66..b933ae98cf36c5f1cef90e0d514fa8bb
  
  const val TAG = "ScalingWorkspaceRevealAnim"
  
-@@ -116,7 +117,9 @@ class ScalingWorkspaceRevealAnim(
+@@ -117,7 +118,12 @@ class ScalingWorkspaceRevealAnim(
              LauncherState.BACKGROUND_APP,
              setupConfig,
          )
 -        if (playBlur) {
 +        val shouldBlurWindow =
-+            playBlur && Flags.blurredHomeAnimation() && BlurUtils.supportsBlursOnWindows()
++            playBlur &&
++                Flags.blurredHomeAnimation() &&
++                Utilities.blurBackgroundAtAppLaunch(launcher) &&
++                BlurUtils.supportsBlursOnWindows()
 +        if (shouldBlurWindow) {
              addBlurLayer()
          }
  
-@@ -175,7 +178,9 @@ class ScalingWorkspaceRevealAnim(
+@@ -176,7 +182,9 @@ class ScalingWorkspaceRevealAnim(
              // Match the Wallpaper depth to the rest of the content.
              depthController = (launcher as? QuickstepLauncher)?.depthController
              transitionConfig.setInterpolator(StateAnimationConfig.ANIM_DEPTH, SCALE_INTERPOLATOR)
@@ -122,7 +125,7 @@ index f4df5f5ba67d9e5266dc4ea1a1e3ada5cc0fec66..b933ae98cf36c5f1cef90e0d514fa8bb
              depthController?.stateDepth?.value = LauncherState.BACKGROUND_APP.getDepth(launcher)
              depthController?.setStateWithAnimation(
                  LauncherState.NORMAL,
-@@ -183,15 +188,17 @@ class ScalingWorkspaceRevealAnim(
+@@ -184,15 +192,17 @@ class ScalingWorkspaceRevealAnim(
                  animation,
              )
  
@@ -148,17 +151,18 @@ index f4df5f5ba67d9e5266dc4ea1a1e3ada5cc0fec66..b933ae98cf36c5f1cef90e0d514fa8bb
  
              // Make sure that the contrast scrim animates correctly (alongside the blur) if needed.
              transitionConfig.setInterpolator(
-@@ -319,7 +326,7 @@ class ScalingWorkspaceRevealAnim(
-     }
+@@ -321,7 +331,8 @@ class ScalingWorkspaceRevealAnim(
  
      private fun addBlurLayer() {
--        if (!Flags.blurredHomeAnimation()) {
-+        if (!Flags.blurredHomeAnimation() || !BlurUtils.supportsBlursOnWindows()) {
+         if (!Flags.blurredHomeAnimation()
+-                || !Utilities.blurBackgroundAtAppLaunch(launcher)) {
++                || !Utilities.blurBackgroundAtAppLaunch(launcher)
++                || !BlurUtils.supportsBlursOnWindows()) {
              return
          }
          val parent = launcher.dragLayer.viewRootImpl?.surfaceControl ?: return
 diff --git a/res/xml/device_profiles.xml b/res/xml/device_profiles.xml
-index 7a8859fdfc6ade78e05ab0d96648345c5af18242..4ba3f3115bd9fc3672cc3f4b3342bdfaf830cb1f 100644
+index 7a8859fdfc..4ba3f3115b 100644
 --- a/res/xml/device_profiles.xml
 +++ b/res/xml/device_profiles.xml
 @@ -329,6 +329,55 @@
@@ -218,7 +222,7 @@ index 7a8859fdfc6ade78e05ab0d96648345c5af18242..4ba3f3115bd9fc3672cc3f4b3342bdfa
          launcher:name="tablet_normal"
          launcher:numRows="5"
 diff --git a/src/com/android/launcher3/InvariantDeviceProfile.java b/src/com/android/launcher3/InvariantDeviceProfile.java
-index b2c5d44b367a4b0f98d2cb9d40348eb3fdac2150..d5c51e07578b4f4272abb31cd31c7411b981156c 100644
+index b2c5d44b36..d5c51e0757 100644
 --- a/src/com/android/launcher3/InvariantDeviceProfile.java
 +++ b/src/com/android/launcher3/InvariantDeviceProfile.java
 @@ -17,6 +17,8 @@
@@ -484,7 +488,7 @@ index b2c5d44b367a4b0f98d2cb9d40348eb3fdac2150..d5c51e07578b4f4272abb31cd31c7411
          // predefined size to avoid cache invalidation
          for (int i = 0; i < out.iconSizes.length; i++) {
 diff --git a/src/com/android/launcher3/LauncherPrefs.kt b/src/com/android/launcher3/LauncherPrefs.kt
-index 7d72d9f5ad3f4a0b62841336c9ade6601a25b119..05f641df2d908135a257a2a3ee4bffe9c5f6c46b 100644
+index 7b691c5934..9f33a5e5d5 100644
 --- a/src/com/android/launcher3/LauncherPrefs.kt
 +++ b/src/com/android/launcher3/LauncherPrefs.kt
 @@ -138,9 +138,31 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
@@ -537,7 +541,7 @@ index 7d72d9f5ad3f4a0b62841336c9ade6601a25b119..05f641df2d908135a257a2a3ee4bffe9
  
      /**
       * Removes the key value pairs stored in `SharedPreferences` for each corresponding Item. If the
-@@ -375,6 +402,18 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
+@@ -377,6 +404,18 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
                  type = String::class.java,
              )
  
@@ -557,7 +561,7 @@ index 7d72d9f5ad3f4a0b62841336c9ade6601a25b119..05f641df2d908135a257a2a3ee4bffe9
  
          @JvmField
 diff --git a/src/com/android/launcher3/provider/RestoreDbTask.kt b/src/com/android/launcher3/provider/RestoreDbTask.kt
-index 46cd370280c8ddaa00dbf8b5182dabba6352028c..6914805dc8f4893e9e62b7c14392349a50e1f98c 100644
+index 46cd370280..6914805dc8 100644
 --- a/src/com/android/launcher3/provider/RestoreDbTask.kt
 +++ b/src/com/android/launcher3/provider/RestoreDbTask.kt
 @@ -529,11 +529,20 @@ class RestoreDbTask {
@@ -585,7 +589,7 @@ index 46cd370280c8ddaa00dbf8b5182dabba6352028c..6914805dc8f4893e9e62b7c14392349a
  
          private fun logDatabaseWidgetInfo(controller: ModelDbController) {
 diff --git a/tests/multivalentTests/src/com/android/launcher3/AbstractDeviceProfileTest.kt b/tests/multivalentTests/src/com/android/launcher3/AbstractDeviceProfileTest.kt
-index 7732f6843b0ab92c4c59c376fbf5514e06e0eb3b..2e0a801840af1d295344ccf235e6775c477a77bf 100644
+index 7732f6843b..2e0a801840 100644
 --- a/tests/multivalentTests/src/com/android/launcher3/AbstractDeviceProfileTest.kt
 +++ b/tests/multivalentTests/src/com/android/launcher3/AbstractDeviceProfileTest.kt
 @@ -115,6 +115,15 @@ abstract class AbstractDeviceProfileTest {
@@ -606,7 +610,7 @@ index 7732f6843b0ab92c4c59c376fbf5514e06e0eb3b..2e0a801840af1d295344ccf235e6775c
                      Pair(1080, 2092),
 diff --git a/tests/multivalentTests/src/com/android/launcher3/CompactTabletDeviceProfileTest.kt b/tests/multivalentTests/src/com/android/launcher3/CompactTabletDeviceProfileTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..38ebe1675db27cc164cd208b282b0d010b5a2b93
+index 0000000000..38ebe1675d
 --- /dev/null
 +++ b/tests/multivalentTests/src/com/android/launcher3/CompactTabletDeviceProfileTest.kt
 @@ -0,0 +1,736 @@
@@ -1347,7 +1351,7 @@ index 0000000000000000000000000000000000000000..38ebe1675db27cc164cd208b282b0d01
 +    }
 +}
 diff --git a/tests/multivalentTests/src/com/android/launcher3/LauncherPrefsTest.kt b/tests/multivalentTests/src/com/android/launcher3/LauncherPrefsTest.kt
-index da9cc8635d640a51c99a44d2b5c99c97e8fec2c4..f3bf9b31e1ac9afbeaab5c3d4d6193fd0e30f24f 100644
+index da9cc8635d..f3bf9b31e1 100644
 --- a/tests/multivalentTests/src/com/android/launcher3/LauncherPrefsTest.kt
 +++ b/tests/multivalentTests/src/com/android/launcher3/LauncherPrefsTest.kt
 @@ -267,4 +267,71 @@ class LauncherPrefsTest {
@@ -1423,7 +1427,7 @@ index da9cc8635d640a51c99a44d2b5c99c97e8fec2c4..f3bf9b31e1ac9afbeaab5c3d4d6193fd
 +    }
  }
 diff --git a/tests/multivalentTests/src/com/android/launcher3/provider/RestoreDbTaskTest.java b/tests/multivalentTests/src/com/android/launcher3/provider/RestoreDbTaskTest.java
-index 6ecc9f0c9a7d7679e060e01444298730344d48e8..c8d78b5f0914458dee32d68d2f949654efe4897b 100644
+index 6ecc9f0c9a..c8d78b5f09 100644
 --- a/tests/multivalentTests/src/com/android/launcher3/provider/RestoreDbTaskTest.java
 +++ b/tests/multivalentTests/src/com/android/launcher3/provider/RestoreDbTaskTest.java
 @@ -18,6 +18,9 @@ package com.android.launcher3.provider;

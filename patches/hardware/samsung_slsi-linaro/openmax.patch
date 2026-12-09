@@ -1,5 +1,5 @@
 diff --git a/openmax/component/video/enc/Exynos_OMX_Venc.c b/openmax/component/video/enc/Exynos_OMX_Venc.c
-index f9444c37314e5d32babb79087714f816a0c5095c..01050943af56cc29c2171de6a8a5aa15aed61b9f 100644
+index f9444c3..0105094 100644
 --- a/openmax/component/video/enc/Exynos_OMX_Venc.c
 +++ b/openmax/component/video/enc/Exynos_OMX_Venc.c
 @@ -1021,7 +1021,13 @@ OMX_BOOL Exynos_Preprocessor_InputData(OMX_COMPONENTTYPE *pOMXComponent, EXYNOS_
@@ -18,7 +18,7 @@ index f9444c37314e5d32babb79087714f816a0c5095c..01050943af56cc29c2171de6a8a5aa15
              if (exynosInputPort->eMetaDataType != METADATA_TYPE_DISABLED) {
                  OMX_ERRORTYPE                err = OMX_ErrorNone;
 diff --git a/openmax/osal/Exynos_OSAL_Android.cpp b/openmax/osal/Exynos_OSAL_Android.cpp
-index f881b9bea16a37de4b6438344f37af76854cfe83..25e144c5150d433dc6921428aacfe0c0714e1ff0 100644
+index f881b9b..25e144c 100644
 --- a/openmax/osal/Exynos_OSAL_Android.cpp
 +++ b/openmax/osal/Exynos_OSAL_Android.cpp
 @@ -69,12 +69,13 @@ using namespace android;

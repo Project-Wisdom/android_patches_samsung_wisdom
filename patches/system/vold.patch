@@ -1,5 +1,5 @@
 diff --git a/Android.bp b/Android.bp
-index 3e7cae7e5eff9d9c98b6e31fe0779e1eac8f8b74..46757cca6925f7a759b85dcd12ada86fbb258c5a 100644
+index 3e7cae7..46757cc 100644
 --- a/Android.bp
 +++ b/Android.bp
 @@ -61,6 +61,7 @@ cc_defaults {
@@ -11,7 +11,7 @@ index 3e7cae7e5eff9d9c98b6e31fe0779e1eac8f8b74..46757cca6925f7a759b85dcd12ada86f
          "liblogwrap",
          "libselinux",
 diff --git a/KeyUtil.cpp b/KeyUtil.cpp
-index 805776c95fdb05a91ac288f48667662a23295f46..8622844f33ad40da1e507d99609acaa79bc9b720 100644
+index 805776c..8622844 100644
 --- a/KeyUtil.cpp
 +++ b/KeyUtil.cpp
 @@ -20,12 +20,15 @@

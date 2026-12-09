@@ -1,5 +1,5 @@
 diff --git a/base/libhwc2.1/display/ExynosDisplay.cpp b/base/libhwc2.1/display/ExynosDisplay.cpp
-index 8f4b9046c532953c7aeb5bcba5e772e7727cd8c6..ce9dd4056fa0ce7a993f175f27d2ca7f001f0144 100644
+index 8f4b904..ce9dd40 100644
 --- a/base/libhwc2.1/display/ExynosDisplay.cpp
 +++ b/base/libhwc2.1/display/ExynosDisplay.cpp
 @@ -522,7 +522,7 @@ void ExynosDisplay::checkIgnoreLayers() {
@@ -21,7 +21,7 @@ index 8f4b9046c532953c7aeb5bcba5e772e7727cd8c6..ce9dd4056fa0ce7a993f175f27d2ca7f
                  mFenceTracer.checkFenceDebug(mDisplayInfo.displayIdentifier, FENCE_TYPE_PRESENT, FENCE_IP_DPP,
                                               mFenceTracer.hwc_dup(mLastPresentFence, mDisplayInfo.displayIdentifier,
 diff --git a/base/libhwc2.1/display/ExynosDisplayFbInterface.cpp b/base/libhwc2.1/display/ExynosDisplayFbInterface.cpp
-index 71ad2d36c13b86d0af4076edd3e4f837d980b492..d225f4479f46c6ca2fb202f35915a1f78e08a595 100644
+index 71ad2d3..d225f44 100644
 --- a/base/libhwc2.1/display/ExynosDisplayFbInterface.cpp
 +++ b/base/libhwc2.1/display/ExynosDisplayFbInterface.cpp
 @@ -636,7 +636,7 @@ int32_t ExynosDisplayFbInterface::clearDisplay() {

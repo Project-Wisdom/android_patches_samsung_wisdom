@@ -1,5 +1,5 @@
 diff --git a/health/aidl/default/Android.bp b/health/aidl/default/Android.bp
-index 420a1964f50a62990f02829a7f9431f55e7caa95..8eeda9c549747f2a66935dd253c0267c79848ee6 100644
+index 420a196..8eeda9c 100644
 --- a/health/aidl/default/Android.bp
 +++ b/health/aidl/default/Android.bp
 @@ -78,20 +78,20 @@ cc_binary {

@@ -1,8 +1,8 @@
 diff --git a/src/org/lineageos/lineageparts/statusbar/StatusBarSettings.java b/src/org/lineageos/lineageparts/statusbar/StatusBarSettings.java
-index d166a689b21d7989adec38f487dc7f9c262d592e..4875216a7a7c5efcdb4d4cc380e60825c5ec2ced 100644
+index fcf4100..90ef8a9 100644
 --- a/src/org/lineageos/lineageparts/statusbar/StatusBarSettings.java
 +++ b/src/org/lineageos/lineageparts/statusbar/StatusBarSettings.java
-@@ -169,6 +169,14 @@ public class StatusBarSettings extends SettingsPreferenceFragment {
+@@ -171,6 +171,14 @@ public class StatusBarSettings extends SettingsPreferenceFragment {
              mBatteryPresent = intent.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true);
          }
          mStatusBarBatteryCategory = getPreferenceScreen().findPreference(CATEGORY_BATTERY);

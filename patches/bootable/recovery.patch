@@ -1,5 +1,5 @@
 diff --git a/install/install.cpp b/install/install.cpp
-index 281eebf9056c2fc718f4a57436bbba60c6e7fed1..68fc9f1a8c2610f500dabb90fa9173df07a4e02e 100644
+index 281eebf9..68fc9f1a 100644
 --- a/install/install.cpp
 +++ b/install/install.cpp
 @@ -90,6 +90,9 @@ static bool isInStringList(const std::string& target_token, const std::string& s
@@ -42,7 +42,7 @@ index 281eebf9056c2fc718f4a57436bbba60c6e7fed1..68fc9f1a8c2610f500dabb90fa9173df
    // Verify and install the contents of the package.
    ui->Print("Installing update...\n");
 diff --git a/recovery_main.cpp b/recovery_main.cpp
-index 4d1afa4a13932767c6c0acd68e3cd08fde18a738..28b28d77f4127b7b0d0895e29b72486d638f4887 100644
+index 4d1afa4a..28b28d77 100644
 --- a/recovery_main.cpp
 +++ b/recovery_main.cpp
 @@ -353,10 +353,56 @@ static void redirect_stdio(const char* filename) {

@@ -1,5 +1,5 @@
 diff --git a/media/mtp/MtpDevHandle.cpp b/media/mtp/MtpDevHandle.cpp
-index e8bdf806ee13b5714d0b0f42b729ab06ff6f3d0b..f094f470dc4c0fee88216b9bb219d94fec4407fa 100644
+index e8bdf806ee..f094f470dc 100644
 --- a/media/mtp/MtpDevHandle.cpp
 +++ b/media/mtp/MtpDevHandle.cpp
 @@ -16,10 +16,14 @@
@@ -233,7 +233,7 @@ index e8bdf806ee13b5714d0b0f42b729ab06ff6f3d0b..f094f470dc4c0fee88216b9bb219d94f
  
  int MtpDevHandle::start(bool /* ptp */) {
 diff --git a/services/audiopolicy/managerdefault/AudioPolicyManager.cpp b/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
-index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..d495c6f49ed1b7ce3ab4841d9de221296cd5f64c 100644
+index 2b588eceec..d495c6f49e 100644
 --- a/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
 +++ b/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
 @@ -7196,11 +7196,13 @@ AudioPolicyManager::AudioPolicyManager(const sp<const AudioPolicyConfig>& config
@@ -291,7 +291,7 @@ index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..d495c6f49ed1b7ce3ab4841d9de22129
  }
  
 diff --git a/services/audiopolicy/service/AudioPolicyService.cpp b/services/audiopolicy/service/AudioPolicyService.cpp
-index f860535d37d69bdf9b8fddad2186bbc0ef2d9f65..c384721567c72231a7b5a8752adb558d8e8ef5d0 100644
+index f860535d37..c384721567 100644
 --- a/services/audiopolicy/service/AudioPolicyService.cpp
 +++ b/services/audiopolicy/service/AudioPolicyService.cpp
 @@ -228,6 +228,8 @@ static AudioPolicyInterface* createAudioPolicyManager(AudioPolicyClientInterface
@@ -304,7 +304,7 @@ index f860535d37d69bdf9b8fddad2186bbc0ef2d9f65..c384721567c72231a7b5a8752adb558d
          apm = nullptr;
      }
 diff --git a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
-index 790c580154a583430f648e3a0d37f0acbc1a1b88..6dfbabc22cdfe1fffe4fc64fefc1ed0af9eeaa89 100644
+index 790c580154..6dfbabc22c 100644
 --- a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
 +++ b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
 @@ -192,7 +192,10 @@ status_t HidlProviderInfo::initializeHidlProvider(

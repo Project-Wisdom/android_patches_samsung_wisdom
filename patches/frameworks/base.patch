@@ -1,8 +1,8 @@
 diff --git a/cmds/bootanimation/BootAnimation.cpp b/cmds/bootanimation/BootAnimation.cpp
-index bf1863e83d43aa078ccec7b39a81536c2077c636..352841c0415d6adde66abe138603e1518f02b735 100644
+index 6f6419407059..89e03745767f 100644
 --- a/cmds/bootanimation/BootAnimation.cpp
 +++ b/cmds/bootanimation/BootAnimation.cpp
-@@ -76,6 +76,7 @@ static const char OEM_BOOTANIMATION_FILE[] = "/oem/media/bootanimation.zip";
+@@ -77,6 +77,7 @@ static const char OEM_BOOTANIMATION_FILE[] = "/oem/media/bootanimation.zip";
  static const char PRODUCT_BOOTANIMATION_DIR[] = "/product/media/";
  static const char PRODUCT_BOOTANIMATION_DARK_FILE[] = "bootanimation-dark.zip";
  static const char PRODUCT_BOOTANIMATION_FILE[] = "bootanimation.zip";
@@ -10,7 +10,7 @@ index bf1863e83d43aa078ccec7b39a81536c2077c636..352841c0415d6adde66abe138603e151
  static const char SYSTEM_BOOTANIMATION_FILE[] = "/system/media/bootanimation.zip";
  static const char APEX_BOOTANIMATION_FILE[] = "/apex/com.android.bootanimation/etc/bootanimation.zip";
  static const char OEM_SHUTDOWNANIMATION_FILE[] = "/oem/media/shutdownanimation.zip";
-@@ -683,9 +684,11 @@ void BootAnimation::findBootAnimationFile() {
+@@ -709,9 +710,11 @@ void BootAnimation::findBootAnimationFile() {
      const std::string productBootanimationFile = PRODUCT_BOOTANIMATION_DIR +
          android::base::GetProperty("ro.product.bootanim.file", playDarkAnim ?
          PRODUCT_BOOTANIMATION_DARK_FILE : PRODUCT_BOOTANIMATION_FILE);
@@ -25,7 +25,7 @@ index bf1863e83d43aa078ccec7b39a81536c2077c636..352841c0415d6adde66abe138603e151
      static const std::vector<std::string> shutdownFiles = {
          PRODUCT_SHUTDOWNANIMATION_FILE, OEM_SHUTDOWNANIMATION_FILE, SYSTEM_SHUTDOWNANIMATION_FILE, ""
 diff --git a/packages/SystemUI/compose/features/src/com/android/systemui/notifications/ui/composable/Notifications.kt b/packages/SystemUI/compose/features/src/com/android/systemui/notifications/ui/composable/Notifications.kt
-index b302da3e65bdf29ee7b2cd250dc40ce160ba406c..af50e38eceb8460cc4e6c1f3ba835da1aa1add51 100644
+index b302da3e65bd..af50e38eceb8 100644
 --- a/packages/SystemUI/compose/features/src/com/android/systemui/notifications/ui/composable/Notifications.kt
 +++ b/packages/SystemUI/compose/features/src/com/android/systemui/notifications/ui/composable/Notifications.kt
 @@ -63,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
@@ -137,7 +137,7 @@ index b302da3e65bdf29ee7b2cd250dc40ce160ba406c..af50e38eceb8460cc4e6c1f3ba835da1
          },
      )
 diff --git a/packages/SystemUI/compose/features/src/com/android/systemui/qs/ui/composable/QuickSettingsScene.kt b/packages/SystemUI/compose/features/src/com/android/systemui/qs/ui/composable/QuickSettingsScene.kt
-index 32eac8212bc17daa888b572b4042f8eeec98784c..f13d9f29ad9f52c55165362348d153011947ab4e 100644
+index 32eac8212bc1..f13d9f29ad9f 100644
 --- a/packages/SystemUI/compose/features/src/com/android/systemui/qs/ui/composable/QuickSettingsScene.kt
 +++ b/packages/SystemUI/compose/features/src/com/android/systemui/qs/ui/composable/QuickSettingsScene.kt
 @@ -224,8 +224,7 @@ private fun ContentScope.QuickSettingsScene(
@@ -160,7 +160,7 @@ index 32eac8212bc17daa888b572b4042f8eeec98784c..f13d9f29ad9f52c55165362348d15301
                  isTransparencyEnabled = viewModel.isTransparencyEnabled,
                  stackTopPadding = dimensionResource(id = R.dimen.notification_side_paddings_single),
 diff --git a/packages/SystemUI/compose/features/src/com/android/systemui/qs/ui/composable/QuickSettingsShadeOverlay.kt b/packages/SystemUI/compose/features/src/com/android/systemui/qs/ui/composable/QuickSettingsShadeOverlay.kt
-index ed887eb1336b6d3e843a77e14fde192014bd6e8d..35a2b90cd9cb86c88d31f523043ea39c297a3a35 100644
+index ed887eb1336b..35a2b90cd9cb 100644
 --- a/packages/SystemUI/compose/features/src/com/android/systemui/qs/ui/composable/QuickSettingsShadeOverlay.kt
 +++ b/packages/SystemUI/compose/features/src/com/android/systemui/qs/ui/composable/QuickSettingsShadeOverlay.kt
 @@ -16,6 +16,7 @@
@@ -197,10 +197,10 @@ index ed887eb1336b6d3e843a77e14fde192014bd6e8d..35a2b90cd9cb86c88d31f523043ea39c
              modifier =
                  modifier
 diff --git a/packages/SystemUI/compose/features/src/com/android/systemui/shade/ui/composable/ShadeScene.kt b/packages/SystemUI/compose/features/src/com/android/systemui/shade/ui/composable/ShadeScene.kt
-index f99db694c84532c736532beea4e8328cd3fa32d4..3be8be393c6481043b5a3759e8f5fc57c7503e95 100644
+index 1cf2b0e731da..c206b06d9034 100644
 --- a/packages/SystemUI/compose/features/src/com/android/systemui/shade/ui/composable/ShadeScene.kt
 +++ b/packages/SystemUI/compose/features/src/com/android/systemui/shade/ui/composable/ShadeScene.kt
-@@ -320,8 +320,7 @@ private fun ContentScope.SingleShade(
+@@ -321,8 +321,7 @@ private fun ContentScope.SingleShade(
      LaunchedEffectWithLifecycle(Unit) { viewModel.detectShadeModeChanges() }
  
      val onlyPunchHolesInThisScene =
@@ -210,7 +210,7 @@ index f99db694c84532c736532beea4e8328cd3fa32d4..3be8be393c6481043b5a3759e8f5fc57
      val mediaInRow = viewModel.showMediaInRow
      val notificationStackPadding = dimensionResource(id = R.dimen.notification_side_paddings_single)
  
-@@ -509,7 +508,7 @@ private fun ContentScope.SingleShade(
+@@ -513,7 +512,7 @@ private fun ContentScope.SingleShade(
                      stackScrollView = notificationStackScrollView,
                      viewModel = notificationsPlaceholderViewModel,
                      notificationRulesParentViewModel = notificationRulesParentViewModel,
@@ -220,7 +220,7 @@ index f99db694c84532c736532beea4e8328cd3fa32d4..3be8be393c6481043b5a3759e8f5fc57
                      shouldScrimBackgroundFillMaxHeight = true,
                      isTransparencyEnabled = viewModel.isTransparencyEnabled,
 diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/screenshot/DefaultScreenshotActionsProviderTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/screenshot/DefaultScreenshotActionsProviderTest.kt
-index 106733cceb554adf203cee62d3c30c4ac547577f..18156d1a8c8e9bf70efc2d41c914bee45913848f 100644
+index 106733cceb55..18156d1a8c8e 100644
 --- a/packages/SystemUI/multivalentTests/src/com/android/systemui/screenshot/DefaultScreenshotActionsProviderTest.kt
 +++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/screenshot/DefaultScreenshotActionsProviderTest.kt
 @@ -233,6 +233,27 @@ class DefaultScreenshotActionsProviderTest : SysuiTestCase() {
@@ -252,7 +252,7 @@ index 106733cceb554adf203cee62d3c30c4ac547577f..18156d1a8c8e9bf70efc2d41c914bee4
      @DisableFlags(SysuiFlags.FLAG_DELETE_AFTER_SCROLL_CAPTURE)
      @EnableFlags(SysuiFlags.FLAG_LARGE_SCREEN_SCREENCAPTURE)
 diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
-index d56edd989bc9bc1f8719969a0939ad0d56817801..793ad9c7cc2b815d26a7767a3c272248ed3c5dbe 100644
+index d56edd989bc9..793ad9c7cc2b 100644
 --- a/packages/SystemUI/res/values/config.xml
 +++ b/packages/SystemUI/res/values/config.xml
 @@ -1234,6 +1234,11 @@
@@ -268,7 +268,7 @@ index d56edd989bc9bc1f8719969a0939ad0d56817801..793ad9c7cc2b815d26a7767a3c272248
      Indicates whether to include Scenes.QuickSettings and Scenes.Shade in the scene container flag.
      -->
 diff --git a/packages/SystemUI/src/com/android/systemui/SystemUIAppComponentFactoryBase.kt b/packages/SystemUI/src/com/android/systemui/SystemUIAppComponentFactoryBase.kt
-index 812b7e0a4a11fe6207d422872b02f7b534b97b18..d85a6af72ad89eb36727a56d3f74eade5314b056 100644
+index 812b7e0a4a11..d85a6af72ad8 100644
 --- a/packages/SystemUI/src/com/android/systemui/SystemUIAppComponentFactoryBase.kt
 +++ b/packages/SystemUI/src/com/android/systemui/SystemUIAppComponentFactoryBase.kt
 @@ -28,6 +28,8 @@ import com.android.systemui.application.ApplicationContextInitializer
@@ -293,7 +293,7 @@ index 812b7e0a4a11fe6207d422872b02f7b534b97b18..d85a6af72ad89eb36727a56d3f74eade
                  initializer.sysUIComponent.inject(this@SystemUIAppComponentFactoryBase)
  
 diff --git a/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/AccessibilityFloatingMenuController.java b/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/AccessibilityFloatingMenuController.java
-index 87c98ccbe945ed74a61d5d71034dd43806cdd7fc..a3299c383bf2e5aa8a1f8238a7e6789eb988d0d9 100644
+index 87c98ccbe945..a3299c383bf2 100644
 --- a/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/AccessibilityFloatingMenuController.java
 +++ b/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/AccessibilityFloatingMenuController.java
 @@ -43,6 +43,7 @@ import com.android.systemui.Flags;
@@ -323,7 +323,7 @@ index 87c98ccbe945ed74a61d5d71034dd43806cdd7fc..a3299c383bf2e5aa8a1f8238a7e6789e
              if (Flags.floatingMenuOnHeadlessUser()
                      && mHeadlessSystemUserMode.isHeadlessSystemUserMode()
 diff --git a/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/MenuViewModel.java b/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/MenuViewModel.java
-index 7a6622e087df09f94f0291719bdddc93802b8d20..a6bac7b444c28069379d4b9280aeb6542f4a6384 100644
+index 7a6622e087df..a6bac7b444c2 100644
 --- a/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/MenuViewModel.java
 +++ b/packages/SystemUI/src/com/android/systemui/accessibility/floatingmenu/MenuViewModel.java
 @@ -33,6 +33,7 @@ import androidx.lifecycle.MutableLiveData;
@@ -344,7 +344,7 @@ index 7a6622e087df09f94f0291719bdddc93802b8d20..a6bac7b444c28069379d4b9280aeb654
                      FlowLiveDataConversions.asLiveData(
                              keyguardTransitionInteractor.getCurrentKeyguardState());
 diff --git a/packages/SystemUI/src/com/android/systemui/media/remedia/domain/interactor/MediaInteractor.kt b/packages/SystemUI/src/com/android/systemui/media/remedia/domain/interactor/MediaInteractor.kt
-index f1bc282f54684a30f82fe0bcccc0814bcd8861c9..394cc53a950c050c48225dcf0426c5e8890bc0e9 100644
+index f1bc282f5468..394cc53a950c 100644
 --- a/packages/SystemUI/src/com/android/systemui/media/remedia/domain/interactor/MediaInteractor.kt
 +++ b/packages/SystemUI/src/com/android/systemui/media/remedia/domain/interactor/MediaInteractor.kt
 @@ -43,6 +43,7 @@ import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
@@ -365,7 +365,7 @@ index f1bc282f54684a30f82fe0bcccc0814bcd8861c9..394cc53a950c050c48225dcf0426c5e8
                  keyguardTransitionInteractor.isFinishedIn(KeyguardState.LOCKSCREEN).collect {
                      currentlyInLockscreen ->
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
-index c2bbfbe9bc4d37e1dd42738a4ba1d166d23974c7..1493b04ce98c186d8e7c1eb8692be090230b7d9e 100644
+index 4de7fbb1c952..aa9a59ebf74f 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 +++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 @@ -306,6 +306,8 @@ public final class NotificationPanelViewController implements
@@ -377,7 +377,7 @@ index c2bbfbe9bc4d37e1dd42738a4ba1d166d23974c7..1493b04ce98c186d8e7c1eb8692be090
      private final Resources mResources;
      private final KeyguardStateController mKeyguardStateController;
      private final SysuiStatusBarStateController mStatusBarStateController;
-@@ -1187,18 +1189,25 @@ public final class NotificationPanelViewController implements
+@@ -1189,18 +1191,25 @@ public final class NotificationPanelViewController implements
  
      private void updateGestureExclusionRect() {
          Rect exclusionRect = calculateGestureExclusionRect();
@@ -409,7 +409,7 @@ index c2bbfbe9bc4d37e1dd42738a4ba1d166d23974c7..1493b04ce98c186d8e7c1eb8692be090
  
      private void setIsFullWidth(boolean isFullWidth) {
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt b/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
-index 654e432e985fab1c3d8f2c63ac1a0213a5e46d62..9f85e1bb55a2d12ec4a49fbebbfbaa6806850d8d 100644
+index ab2f296b2f08..5746a9c24ab2 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
 +++ b/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
 @@ -16,10 +16,10 @@
@@ -424,28 +424,17 @@ index 654e432e985fab1c3d8f2c63ac1a0213a5e46d62..9f85e1bb55a2d12ec4a49fbebbfbaa68
  import com.android.internal.graphics.ColorUtils
  import com.android.systemui.res.R
  import lineageos.providers.LineageSettings
-@@ -103,14 +103,17 @@ object ShadeColors {
-         val isNightMode =
-             (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                 Configuration.UI_MODE_NIGHT_YES
-+        if (!isNightMode) {
-+            return context.getColor(R.color.shade_panel_fallback)
-+        }
-         val useBlackTheme =
-             LineageSettings.Secure.getIntForUser(
+@@ -121,7 +121,7 @@ object ShadeColors {
                  context.contentResolver,
                  LineageSettings.Secure.BERRY_BLACK_THEME,
                  0,
 -                UserHandle.USER_CURRENT,
 +                ActivityManager.getCurrentUser(),
              ) == 1
--        return if (useBlackTheme && isNightMode) {
-+        return if (useBlackTheme) {
-             Color.BLACK
-         } else {
-             context.getColor(R.color.shade_panel_fallback)
+     }
+ 
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java
-index 396fcc78367af0737cd5b95f50f329c20641807c..c5ac87ece226e5848bf018e762d84f906cd692fb 100644
+index 396fcc78367a..c5ac87ece226 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java
 @@ -17,12 +17,16 @@ package com.android.systemui.statusbar.phone;
@@ -552,7 +541,7 @@ index 396fcc78367af0737cd5b95f50f329c20641807c..c5ac87ece226e5848bf018e762d84f90
                  if (iconPkg == null || iconPkg.contains("systemui") || !newIconStyle) {
                      iconColor = ((StatusBarIconView) view).getStaticDrawableColor();
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
-index 5f5ab49446108475ed24109b22beb44b8dbb7bb1..ebfe864bb340f592fb25ff312166e97254118a0a 100644
+index 5f5ab4944610..ebfe864bb340 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
 @@ -5,8 +5,13 @@
@@ -743,7 +732,7 @@ index 5f5ab49446108475ed24109b22beb44b8dbb7bb1..ebfe864bb340f592fb25ff312166e972
      }
  }
 diff --git a/services/core/java/com/android/server/am/CachedAppOptimizer.java b/services/core/java/com/android/server/am/CachedAppOptimizer.java
-index 124308b61ef8830e1782dd56dee11ca958671d2c..89048bd6c2711029c2ffb8e978b903ad5034c6b5 100644
+index 124308b61ef8..89048bd6c271 100644
 --- a/services/core/java/com/android/server/am/CachedAppOptimizer.java
 +++ b/services/core/java/com/android/server/am/CachedAppOptimizer.java
 @@ -649,6 +649,7 @@ public class CachedAppOptimizer {
@@ -793,7 +782,7 @@ index 124308b61ef8830e1782dd56dee11ca958671d2c..89048bd6c2711029c2ffb8e978b903ad
  
          mUseCompaction = DeviceConfig.getBoolean(DeviceConfig.NAMESPACE_ACTIVITY_MANAGER,
 diff --git a/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp b/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
-index 9481b3cd1eaa3f2edfb1126b67cae677430b62d4..3ef9b6094b55e469846f23e9357fda3a1bd69802 100644
+index 9481b3cd1eaa..3ef9b6094b55 100644
 --- a/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
 +++ b/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
 @@ -341,12 +341,15 @@ static int getAnonPageAdvice(const Vma& vma) {

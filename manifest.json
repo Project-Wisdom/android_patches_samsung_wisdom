@@ -1,29 +1,29 @@
 {
   "schema": 1,
-  "source": "DerpFest 17 / wisdom (Linux 5.10); manifest 9f9c8960; 2026-12-05 sync",
+  "source": "DerpFest 17 / wisdom (Linux 5.10); manifest b9d2d885; 2026-12-08 sync",
   "patches": [
     {
       "project": "bootable/recovery",
       "upstream": "https://github.com/DerpFest-AOSP/android_bootable_recovery",
-      "base_commit": "b3c3a20cc99605ee0258e6322cdd47d5d85d17ef",
+      "base_commit": "1fe311ec8a98251fee01cf42ee4a2ff3d53f73e4",
       "patch": "patches/bootable/recovery.patch",
-      "sha256": "846b040b45deed6470de710e18cbcd151144e2a32f5c213b4d11fa9eb8ad7bbd",
+      "sha256": "4bcfc5e6ebc3946ac8fe3e68dacfc12571c5fb346e8da4a2661c76b5a77136b9",
       "files": 2
     },
     {
       "project": "build/soong",
       "upstream": "https://github.com/DerpFest-AOSP/android_build_soong",
-      "base_commit": "b6f67b1d5e7e92cae102d6327c22a6f0d35d30fe",
+      "base_commit": "ca62ca20a5e95eb39f09b818d2bd0db67e0523f2",
       "patch": "patches/build/soong.patch",
-      "sha256": "9d8a6f5d026def029b12e725e4ee9c2bc1dfe2a8546c8a2bb0d7c2afd44fbb0a",
+      "sha256": "9b906b22ef0410675253a259b473cad8cb6675b32c647981fe6e4fb7b6c48f12",
       "files": 1
     },
     {
       "project": "external/chromium-webview/patches",
       "upstream": "https://github.com/LineageOS/android_external_chromium-webview_patches",
-      "base_commit": "ef69054c74f7d8306446969136c806738169f1e1",
+      "base_commit": "15818b5da0a9914a33dbe6e24a8a5ebb3c11686c",
       "patch": "patches/external/chromium-webview/patches.patch",
-      "sha256": "86596a17d2e51c272979cefc9ed53da5d40891c1c19716e83659796e0fbd7e89",
+      "sha256": "e96eaf74103502f7d32bd3a07f30b586e7162e1906b8c309a90a8e1a29e6f006",
       "files": 1
     },
     {
@@ -31,23 +31,23 @@
       "upstream": "https://github.com/LineageOS/android_external_tinyalsa",
       "base_commit": "28a6a6bff916f5c617b73dcb0fec1a9ade7b9335",
       "patch": "patches/external/tinyalsa.patch",
-      "sha256": "e466c9b0a672709e5baafe2e550e7f580275f57c91f7a198fbf05c1078fcd505",
+      "sha256": "b6fae755504c255bde8a7bc9f3979668c0f39b57d96db2858466b5325a2fe872",
       "files": 2
     },
     {
       "project": "frameworks/av",
       "upstream": "https://github.com/DerpFest-AOSP/android_frameworks_av",
-      "base_commit": "a9db50f9dc05a11ee4db662ef7fb601582d41483",
+      "base_commit": "ccd24133562c5c05dff7c95cb1cc2d40de0e57f1",
       "patch": "patches/frameworks/av.patch",
-      "sha256": "35f228f27e5f276060e97394cfbdf2b381b8e5364a9e968bf37ede517fba3d3c",
+      "sha256": "c326df247a1b1e270ab9f4734f5ef6a405d5523cde4dad1ca859bfdd6cf755f3",
       "files": 4
     },
     {
       "project": "frameworks/base",
       "upstream": "https://github.com/DerpFest-AOSP/android_frameworks_base",
-      "base_commit": "f3db14c44c408d02fe0da774a3849aa28735f692",
+      "base_commit": "64ebe2de0c4ee6480822a2737828c71613065cd5",
       "patch": "patches/frameworks/base.patch",
-      "sha256": "74f3a034b3db468b706db068964886de21bdb2a5ef53a7757c908fc19a958c57",
+      "sha256": "d71e5cafe10eae63b2631693d27bb5667f5818ecfff257b7f854f9ed77482eb9",
       "files": 17
     },
     {
@@ -55,71 +55,71 @@
       "upstream": "https://github.com/DerpFest-AOSP/android_hardware_interfaces",
       "base_commit": "fb9c770643e818ac2a9d6b018563e12db2444b2e",
       "patch": "patches/hardware/interfaces.patch",
-      "sha256": "aae55e2035d11639d75e51c3954b7ebb6ae75da4a700fe1fe08b3311d530df6f",
+      "sha256": "f556dd3baad47b98e1a59c658a6986ffc058f9e141962386f14ea197a4ee87a0",
       "files": 2
     },
     {
       "project": "hardware/lineage/interfaces",
       "upstream": "https://github.com/DerpFest-AOSP/android_hardware_lineage_interfaces",
-      "base_commit": "7b4b2ccb2e396582296d76123fbdff74eaca4d93",
+      "base_commit": "740e8d435e807bf742518f40f3086b4ea19acc11",
       "patch": "patches/hardware/lineage/interfaces.patch",
-      "sha256": "dbc6f219b21e0f6b0b24b799a766092d7070910fb7110e287bd9ff6db2c52ec2",
+      "sha256": "b48563a6e4bf26fa749de3fbce39fd0caf86a2e0e24f43aaff7bf54a124120dc",
       "files": 1
     },
     {
       "project": "hardware/samsung",
       "upstream": "https://github.com/LineageOS/android_hardware_samsung",
-      "base_commit": "3f823f5fdbfbd447c3ba9be6ae6643a33867d4b6",
+      "base_commit": "f7968823dc5e5d3b19fa0dda139091165b8daf03",
       "patch": "patches/hardware/samsung.patch",
-      "sha256": "00943f1fd74eeeafed4e0710735b810ec4f405215e3ef819c19e58b658e77f7a",
-      "files": 2
+      "sha256": "47be73e012906c0cf01e8a03c69ae1f5f0c840431f83195424c6c7446e400618",
+      "files": 3
     },
     {
       "project": "hardware/samsung_slsi-linaro/graphics",
       "upstream": "https://github.com/LineageOS/android_hardware_samsung_slsi-linaro_graphics",
-      "base_commit": "b6ea7d319265627bc671d8a25a75e1eaebd8f353",
+      "base_commit": "a1ee6257851a90ff824d894fc0fb43a11d4464ab",
       "patch": "patches/hardware/samsung_slsi-linaro/graphics.patch",
-      "sha256": "883f26013a7a686ee7bda320cf64289648cf16a89b5a79a251a784a6c4123262",
+      "sha256": "dac23c333ee586b53c54e4549e0396fe5fb41f2ed9a55805149f94a4fc320165",
       "files": 2
     },
     {
       "project": "hardware/samsung_slsi-linaro/openmax",
       "upstream": "https://github.com/LineageOS/android_hardware_samsung_slsi-linaro_openmax",
-      "base_commit": "15ab30812af9fe39fff2ae3cd867d7e954c73881",
+      "base_commit": "a1fd632b4f0788839f11da5496f989d5679c354d",
       "patch": "patches/hardware/samsung_slsi-linaro/openmax.patch",
-      "sha256": "46cafc516f1761ec770e29d168b11866fcf9c54c261d79d1c4253c6f259d902b",
+      "sha256": "5f1b82163c0b61d0d555ef4f03ff634f7193fcf9a73408693ab4aa69b2b6400f",
       "files": 2
     },
     {
       "project": "packages/apps/Canvas",
       "upstream": "https://github.com/LineageOS/android_packages_apps_Canvas",
-      "base_commit": "0ade20ab9bee7176b9ccb9253767db31f7a24ede",
+      "base_commit": "f052bbe094a76ef42cd744c338a0c9fdf82599ec",
       "patch": "patches/packages/apps/Canvas.patch",
-      "sha256": "9cde19493b35bd4cffbb8d035d8a1b96499bc7a84593640168d32f4fd78cde9d",
+      "sha256": "343829dbab2e60dd0e4b1864abc553ab21146bea7603ff3b1c920c1d1e78622c",
       "files": 2
     },
     {
       "project": "packages/apps/DerpFestParts",
       "upstream": "https://github.com/DerpFest-AOSP/android_packages_apps_DerpFestParts",
-      "base_commit": "58d1de85920c0ae3114c6f6be6ad309e136e5af9",
+      "base_commit": "dd479f3670300f8e742be639e1d354dfff40762f",
       "patch": "patches/packages/apps/DerpFestParts.patch",
-      "sha256": "0c3b132594231562d6cada33b4f1a52cc0e0219a1e73c541c78b0efc995aa5a3",
+      "sha256": "78cc5dc9362d966dc4694af01a1d7358ab7a2522adb1ef537c290b3b67027ae7",
       "files": 1
     },
     {
       "project": "packages/apps/Launcher3",
       "upstream": "https://github.com/DerpFest-AOSP/android_packages_apps_DerpLauncher",
-      "base_commit": "210d7fac2681094cc46931e0e6886a320bea9d75",
+      "base_commit": "a135355e28fa691d7afa847ffb501dea8b536f7b",
       "patch": "patches/packages/apps/Launcher3.patch",
-      "sha256": "2e8bccf4eefbfc3c33aebdb1b1a527e7a68603e6837b489cab90bc20f2028cfc",
+      "sha256": "3d8571c48948234d39ea75093484e0a354409950331494e835cf2b2fc189dc72",
       "files": 11
     },
     {
       "project": "packages/apps/Settings",
       "upstream": "https://github.com/DerpFest-AOSP/android_packages_apps_Settings",
-      "base_commit": "b8b777a34f557ad45d4c03ba8d7e1cda771233b3",
+      "base_commit": "9c2fd73f7f0abc57d0fd09f2e46b256b29327912",
       "patch": "patches/packages/apps/Settings.patch",
-      "sha256": "e61b9376e4a47cf7bc21919955fd567db405ea01817ad1ffe2830cce8471acb2",
+      "sha256": "a21c26d87f37a7d3e72f7ff83e556e5d4f9a8089ce31b7e2131b7c9501255ba3",
       "files": 5
     },
     {
@@ -127,7 +127,7 @@
       "upstream": "https://github.com/DerpFest-AOSP/android_packages_modules_Bluetooth",
       "base_commit": "2b3aafd7807d7e99606136e542936c325a7507bf",
       "patch": "patches/packages/modules/Bluetooth.patch",
-      "sha256": "e3888c4c74e1106cc3b6e4833dbb8c0125045fcc40f16ce755313857749bef45",
+      "sha256": "a06d7e39c749455a37322090912297524216be5a7ba5c127a7d5c1fd498ee766",
       "files": 1
     },
     {
@@ -135,7 +135,7 @@
       "upstream": "https://github.com/DerpFest-AOSP/android_packages_modules_Connectivity",
       "base_commit": "88f4b9fb8d5cfbd16aaa41727282899d60ae6a16",
       "patch": "patches/packages/modules/Connectivity.patch",
-      "sha256": "9ad0c9799015a69395b5d14817f15f3d133892418fe8283cb9bcff155937d5e9",
+      "sha256": "5c11113e71e0946fdf091188b11bf06c447c644b5fbdbbe31fd1d821ab70e386",
       "files": 2
     },
     {
@@ -143,7 +143,7 @@
       "upstream": "https://github.com/DerpFest-AOSP/android_system_core",
       "base_commit": "aebd6f32d839b383526898f202a4160316c36648",
       "patch": "patches/system/core.patch",
-      "sha256": "992ca7374a0e3348b7ef3de75a9ba269c231a83559bbca61ad80e4236da06b55",
+      "sha256": "f6aaf893a8c7deb60e7e0c8daa03a31b2bfbba94b2292970cc3aee5e62abff09",
       "files": 11
     },
     {
@@ -151,31 +151,31 @@
       "upstream": "https://github.com/LineageOS/android_system_media",
       "base_commit": "f150131cfd6d8dacecf86a3e0cded02d249296a4",
       "patch": "patches/system/media.patch",
-      "sha256": "1c250f74b19fb0fa423c54eb7061364b96e799c42588f86375cff95b39d2505e",
+      "sha256": "9d07f655ad2c357c6e8b2e8edceed01eae623f06424195a12bb94dcccd32417b",
       "files": 1
     },
     {
       "project": "system/vold",
       "upstream": "https://github.com/LineageOS/android_system_vold",
-      "base_commit": "11d8982f824d52e8122c7aa732207ba66b8f23c8",
+      "base_commit": "98ced3cebfbd68ac216f0ed2a13e450fe237363c",
       "patch": "patches/system/vold.patch",
-      "sha256": "7cea2565ef6b5930539cac238d3d452c9b630a278808278fad157c1431d50d21",
+      "sha256": "ce0a6129f52c20129e334ffcc6a0d73afed739fd8b70bed7e4f94e4b4c3a9a1e",
       "files": 2
     },
     {
       "project": "vendor/lineage",
       "upstream": "https://github.com/DerpFest-AOSP/android_vendor_derpfest",
-      "base_commit": "e6553f2c6220c2db2d718450fdaa7bf70a73021f",
+      "base_commit": "77ca5ba7881ae0fff4531d13bd4bf00584d328b7",
       "patch": "patches/vendor/lineage.patch",
-      "sha256": "c79ed8583612064a84a36e0dcd8e252160eb175b07230b37bc26ea6809f417a0",
+      "sha256": "8873577e9779ec6a2bd5b4e418c31a936a6d7c12b3b3d06d2e7d3814d486ee1f",
       "files": 9
     },
     {
       "project": "vendor/overlay",
       "upstream": "https://github.com/DerpFest-AOSP/android_vendor_overlay",
-      "base_commit": "ba96716ecca216d20f72671bec385b8e76c08f7b",
+      "base_commit": "9fcfd6e33c0fc0b3f2274283ee7ff0aa347b0b90",
       "patch": "patches/vendor/overlay.patch",
-      "sha256": "efda9e5fb309ec93d84df28d5de39885fa91cfebc3f7e0746252f07ab78e7bc4",
+      "sha256": "fe327f1967d7ad6fc769acc0741f72e8de3c3ced604af11c899b9451f8ad70dd",
       "files": 1
     }
   ]

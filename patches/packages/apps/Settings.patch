@@ -1,5 +1,5 @@
 diff --git a/res/values-zh-rCN/strings.xml b/res/values-zh-rCN/strings.xml
-index e58c80172bfc843daeec1076cfa3d0a3b91747d0..bdb42ca114f83fa42fff8123326e9dc7abe8fb93 100644
+index e58c80172bf..bdb42ca114f 100644
 --- a/res/values-zh-rCN/strings.xml
 +++ b/res/values-zh-rCN/strings.xml
 @@ -1333,7 +1333,10 @@
@@ -14,7 +14,7 @@ index e58c80172bfc843daeec1076cfa3d0a3b91747d0..bdb42ca114f83fa42fff8123326e9dc7
      <string name="screen_resolution_refresh_rate_combined_a11y" msgid="235228307723517439">"<xliff:g id="WIDTH">%1$s</xliff:g> 乘 <xliff:g id="HEIGHT">%2$s</xliff:g>，<xliff:g id="REFRESH_RATE">%3$s</xliff:g> 赫兹"</string>
      <string name="screen_resolution_displayed_text" msgid="5162121376105888005">"<xliff:g id="WIDTH">%1$s</xliff:g> x <xliff:g id="HEIGHT">%2$s</xliff:g>"</string>
 diff --git a/res/values/strings.xml b/res/values/strings.xml
-index 7d4fde480f2d316c2a99441eb03a6867f9780227..118ed24eb55efffdd9662fdf67707338c9ed04a7 100644
+index 7d4fde480f2..118ed24eb55 100644
 --- a/res/values/strings.xml
 +++ b/res/values/strings.xml
 @@ -3166,8 +3166,14 @@
@@ -33,7 +33,7 @@ index 7d4fde480f2d316c2a99441eb03a6867f9780227..118ed24eb55efffdd9662fdf67707338
      <string name="screen_resolution_refresh_rate_combined_displayed_text"><xliff:g id="width">%1$s</xliff:g> x <xliff:g id="height">%2$s</xliff:g> (<xliff:g id="refresh_rate">%3$s</xliff:g> Hz)</string>
      <!-- Screen resolution and refresh rate a11y text. Replaces 600x800 -> 600 by 800, and 'Hz' notation to 'Hertz' [CHAR LIMIT=NONE] -->
 diff --git a/src/com/android/settings/display/ScreenResolutionController.java b/src/com/android/settings/display/ScreenResolutionController.java
-index acec1383bd5a55da19ee45bd52bb0e329438da04..d321cfef573cfea2d97eb26d9a79cc35e69c71b5 100644
+index f1cf2428a23..9065d6acc64 100644
 --- a/src/com/android/settings/display/ScreenResolutionController.java
 +++ b/src/com/android/settings/display/ScreenResolutionController.java
 @@ -56,11 +56,19 @@ public class ScreenResolutionController extends BasePreferenceController {
@@ -60,7 +60,7 @@ index acec1383bd5a55da19ee45bd52bb0e329438da04..d321cfef573cfea2d97eb26d9a79cc35
          // Collect and filter the resolutions
          Set<Point> resolutions = new HashSet<>();
          for (Display.Mode mode : getSupportedModes()) {
-@@ -92,11 +100,18 @@ public class ScreenResolutionController extends BasePreferenceController {
+@@ -93,11 +101,18 @@ public class ScreenResolutionController extends BasePreferenceController {
      @Override
      public CharSequence getSummary() {
          String summary = null;
@@ -82,7 +82,7 @@ index acec1383bd5a55da19ee45bd52bb0e329438da04..d321cfef573cfea2d97eb26d9a79cc35
          } else {
              summary = mContext.getString(R.string.screen_resolution_title);
          }
-@@ -131,7 +146,7 @@ public class ScreenResolutionController extends BasePreferenceController {
+@@ -132,7 +147,7 @@ public class ScreenResolutionController extends BasePreferenceController {
  
      @VisibleForTesting
      public int getDisplayWidth() {
@@ -92,7 +92,7 @@ index acec1383bd5a55da19ee45bd52bb0e329438da04..d321cfef573cfea2d97eb26d9a79cc35
  
      @VisibleForTesting
 diff --git a/src/com/android/settings/display/ScreenResolutionExtensions.kt b/src/com/android/settings/display/ScreenResolutionExtensions.kt
-index b0d6e6e74eb4aa28b080df97d197868c9610d1c1..3fd6f47c14c52c5f9ab87ccf1b4b13d5b5240dcd 100644
+index 91ce9768faa..4e10cf8f11f 100644
 --- a/src/com/android/settings/display/ScreenResolutionExtensions.kt
 +++ b/src/com/android/settings/display/ScreenResolutionExtensions.kt
 @@ -19,9 +19,12 @@ package com.android.settings.display
@@ -108,7 +108,7 @@ index b0d6e6e74eb4aa28b080df97d197868c9610d1c1..3fd6f47c14c52c5f9ab87ccf1b4b13d5
  import com.android.settings.core.instrumentation.SettingsStatsLog
  
  // LINT.IfChange
-@@ -29,16 +32,69 @@ private const val TAG = "ScreenResolutionExt"
+@@ -29,42 +32,113 @@ private const val TAG = "ScreenResolutionExt"
  private const val SCREEN_RESOLUTION = "user_selected_resolution"
  private const val HIGHRESOLUTION_IDX = 0
  private const val FULLRESOLUTION_IDX = 1
@@ -179,10 +179,7 @@ index b0d6e6e74eb4aa28b080df97d197868c9610d1c1..3fd6f47c14c52c5f9ab87ccf1b4b13d5
 +
 +    val resolutions = getPhysicalResolutionList() ?: return null
  
-     if (resolutions.size != 2) {
-         Log.e(TAG, "No support")
-@@ -48,28 +104,46 @@ private fun Context.getSortedResolutionList(): List<Point>? {
-     return resolutions.toList().sortedBy { it.x * it.y }
+     return resolutions.toList().sortedBy { it.x * it.y }.takeLast(2).takeIf { it.size == 2 }
  }
  
 +/** Wisdom software-rendered choices, ordered from performance to native resolution. */
@@ -234,7 +231,7 @@ index b0d6e6e74eb4aa28b080df97d197868c9610d1c1..3fd6f47c14c52c5f9ab87ccf1b4b13d5
  
  /** Get preferred display mode. */
  private fun Context.getPreferMode(width: Int): Display.Mode? {
-@@ -83,6 +157,136 @@ private fun Context.getPreferMode(width: Int): Display.Mode? {
+@@ -78,6 +152,136 @@ private fun Context.getPreferMode(width: Int): Display.Mode? {
  
  /** Using display manager to set the display mode. */
  fun Context.setDisplayModeByWidth(width: Int) {
@@ -372,7 +369,7 @@ index b0d6e6e74eb4aa28b080df97d197868c9610d1c1..3fd6f47c14c52c5f9ab87ccf1b4b13d5
      val mode = getPreferMode(width)
      if (mode == null) {
 diff --git a/src/com/android/settings/display/ScreenResolutionFragment.java b/src/com/android/settings/display/ScreenResolutionFragment.java
-index 990921487512bf3d2a644e5293c8872bc82c9d26..ae1a7cb73142c5a93c4e6cafbf2fa184f9c0a67a 100644
+index 99092148751..ae1a7cb7314 100644
 --- a/src/com/android/settings/display/ScreenResolutionFragment.java
 +++ b/src/com/android/settings/display/ScreenResolutionFragment.java
 @@ -56,8 +56,11 @@ public class ScreenResolutionFragment extends RadioButtonPickerFragment {
