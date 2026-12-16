@@ -159,8 +159,8 @@
       "upstream": "https://github.com/LineageOS/android_system_vold",
       "base_commit": "98ced3cebfbd68ac216f0ed2a13e450fe237363c",
       "patch": "patches/system/vold.patch",
-      "sha256": "ce0a6129f52c20129e334ffcc6a0d73afed739fd8b70bed7e4f94e4b4c3a9a1e",
-      "files": 2
+      "sha256": "1dcd14d7008d8c7023f4f6cb968ff6793e1c1e64de6cf02122c774ba63a7531a",
+      "files": 3
     },
     {
       "project": "vendor/lineage",
