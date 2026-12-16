@@ -1,3 +1,198 @@
+diff --git a/quickstep/src/com/android/launcher3/taskbar/NavbarButtonsViewController.java b/quickstep/src/com/android/launcher3/taskbar/NavbarButtonsViewController.java
+index 0fec0c6ec9..da082a276a 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/NavbarButtonsViewController.java
++++ b/quickstep/src/com/android/launcher3/taskbar/NavbarButtonsViewController.java
+@@ -986,8 +986,16 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
+      * Iteratively sets button colors for each button in {@link #mAllButtons}.
+      */
+     private void applyButtonColors(int iconColor) {
++        ColorStateList tintList = null;
+         for (ImageView button : mAllButtons) {
+-            button.setImageTintList(ColorStateList.valueOf(iconColor));
++            ColorStateList currentTint = button.getImageTintList();
++            if (currentTint == null || currentTint.getDefaultColor() != iconColor
++                    || currentTint.isStateful()) {
++                if (tintList == null) {
++                    tintList = ColorStateList.valueOf(iconColor);
++                }
++                button.setImageTintList(tintList);
++            }
+             Drawable background = button.getBackground();
+             if (background instanceof KeyButtonRipple) {
+                 ((KeyButtonRipple) background).setDarkIntensity(
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarDragLayer.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarDragLayer.java
+index a3e24a7db3..8ed114e8b7 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarDragLayer.java
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarDragLayer.java
+@@ -56,8 +56,11 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
+             new FloatProperty<>("taskbarBgAlpha") {
+                 @Override
+                 public void setValue(TaskbarDragLayer dragLayer, float alpha) {
+-                    dragLayer.mBackgroundRenderer.getPaint().setAlpha((int) (alpha * 255));
+-                    dragLayer.invalidate();
++                    int newAlpha = (int) (alpha * 255);
++                    if (dragLayer.mBackgroundRenderer.getPaint().getAlpha() != newAlpha) {
++                        dragLayer.mBackgroundRenderer.getPaint().setAlpha(newAlpha);
++                        dragLayer.invalidate();
++                    }
+                 }
+ 
+                 @Override
+@@ -77,6 +80,11 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
+ 
+     private float mTaskbarBackgroundOffset;
+     private float mTaskbarBackgroundProgress;
++    private float mCornerRoundness = Float.NaN;
++    private float mBackgroundTranslationYForSwipe;
++    private float mBackgroundTranslationYForStash;
++    private float mBackgroundTranslationXForBubbleBar;
++    private float mBackgroundHorizontalInsets;
+     private boolean mIsAnimatingTaskbarPinning = false;
+ 
+     private final MultiPropertyFactory<TaskbarDragLayer> mTaskbarBackgroundAlpha;
+@@ -203,13 +211,22 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
+         return mTaskbarBackgroundAlpha.get(INDEX_STASH_ANIM);
+     }
+ 
++    private void invalidateIfBackgroundVisible() {
++        if (mBackgroundRenderer.getPaint().getAlpha() != 0) {
++            invalidate();
++        }
++    }
++
+     /**
+      * Sets the value for taskbar background switching between persistent and transient backgrounds.
+      * @param progress 0 is transient background, 1 is persistent background.
+      */
+     protected void setTaskbarBackgroundProgress(float progress) {
++        if (mTaskbarBackgroundProgress == progress) {
++            return;
++        }
+         mTaskbarBackgroundProgress = progress;
+-        invalidate();
++        invalidateIfBackgroundVisible();
+     }
+ 
+     /**
+@@ -217,8 +234,11 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
+      * @param offset 0 is fully onscreen, 1 is fully offscreen.
+      */
+     protected void setTaskbarBackgroundOffset(float offset) {
++        if (mTaskbarBackgroundOffset == offset) {
++            return;
++        }
+         mTaskbarBackgroundOffset = offset;
+-        invalidate();
++        invalidateIfBackgroundVisible();
+     }
+ 
+     /**
+@@ -226,29 +246,45 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
+      * @param cornerRoundness 0 has no round corner, 1 has complete round corner.
+      */
+     protected void setCornerRoundness(float cornerRoundness) {
++        if (mCornerRoundness == cornerRoundness) {
++            return;
++        }
++        mCornerRoundness = cornerRoundness;
+         mBackgroundRenderer.setCornerRoundness(cornerRoundness);
+-        invalidate();
++        invalidateIfBackgroundVisible();
+     }
+ 
+     /*
+      * Sets the translation of the background during the swipe up gesture.
+      */
+     protected void setBackgroundTranslationYForSwipe(float translationY) {
++        if (mBackgroundTranslationYForSwipe == translationY) {
++            return;
++        }
++        mBackgroundTranslationYForSwipe = translationY;
+         mBackgroundRenderer.setTranslationYForSwipe(translationY);
+-        invalidate();
++        invalidateIfBackgroundVisible();
+     }
+ 
+     /*
+      * Sets the translation of the background during the spring on stash animation.
+      */
+     protected void setBackgroundTranslationYForStash(float translationY) {
++        if (mBackgroundTranslationYForStash == translationY) {
++            return;
++        }
++        mBackgroundTranslationYForStash = translationY;
+         mBackgroundRenderer.setTranslationYForStash(translationY);
+-        invalidate();
++        invalidateIfBackgroundVisible();
+     }
+ 
+     protected void setBackgroundTranslationXForBubbleBar(float translationX) {
++        if (mBackgroundTranslationXForBubbleBar == translationX) {
++            return;
++        }
++        mBackgroundTranslationXForBubbleBar = translationX;
+         mBackgroundRenderer.setTranslationXForBubbleBar(translationX);
+-        invalidate();
++        invalidateIfBackgroundVisible();
+     }
+ 
+     /** Returns the bounds in DragLayer coordinates of where the transient background was drawn. */
+@@ -301,7 +337,11 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
+      * the right.
+      */
+     public void setBackgroundHorizontalInsets(float insetPercentage) {
++        if (mBackgroundHorizontalInsets == insetPercentage) {
++            return;
++        }
++        mBackgroundHorizontalInsets = insetPercentage;
+         mBackgroundRenderer.setBackgroundHorizontalInsets(insetPercentage);
+-        invalidate();
++        invalidateIfBackgroundVisible();
+     }
+ }
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarScrimView.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarScrimView.java
+index e40757a490..5163c827c3 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarScrimView.java
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarScrimView.java
+@@ -30,6 +30,7 @@ public class TaskbarScrimView extends View {
+     private final TaskbarBackgroundRenderer mRenderer;
+ 
+     private boolean mShowScrim;
++    private float mCornerRoundness = Float.NaN;
+ 
+     public TaskbarScrimView(Context context) {
+         this(context, null);
+@@ -65,8 +66,13 @@ public class TaskbarScrimView extends View {
+      * @param alpha the alpha of the scrim.
+      */
+     protected void setScrimAlpha(float alpha) {
+-        mShowScrim = alpha > 0f;
+-        mRenderer.getPaint().setAlpha((int) (alpha * 255));
++        boolean showScrim = alpha > 0f;
++        int newAlpha = (int) (alpha * 255);
++        if (mShowScrim == showScrim && mRenderer.getPaint().getAlpha() == newAlpha) {
++            return;
++        }
++        mShowScrim = showScrim;
++        mRenderer.getPaint().setAlpha(newAlpha);
+         invalidate();
+     }
+ 
+@@ -79,7 +85,13 @@ public class TaskbarScrimView extends View {
+      * @param cornerRoundness 0 has no round corner, 1 has complete round corner.
+      */
+     protected void setCornerRoundness(float cornerRoundness) {
++        if (mCornerRoundness == cornerRoundness) {
++            return;
++        }
++        mCornerRoundness = cornerRoundness;
+         mRenderer.setCornerRoundness(cornerRoundness);
+-        invalidate();
++        if (mShowScrim) {
++            invalidate();
++        }
+     }
+ }
 diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarView.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarView.java
 index 7862a16c45..aa28664a48 100644
 --- a/quickstep/src/com/android/launcher3/taskbar/TaskbarView.java

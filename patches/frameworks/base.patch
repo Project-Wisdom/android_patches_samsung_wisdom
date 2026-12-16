@@ -24,6 +24,75 @@ index 6f6419407059..89e03745767f 100644
      };
      static const std::vector<std::string> shutdownFiles = {
          PRODUCT_SHUTDOWNANIMATION_FILE, OEM_SHUTDOWNANIMATION_FILE, SYSTEM_SHUTDOWNANIMATION_FILE, ""
+diff --git a/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/desktopmode/DesktopModeStatus.java b/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/desktopmode/DesktopModeStatus.java
+index 06a0977b3bec..f65c56efc606 100644
+--- a/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/desktopmode/DesktopModeStatus.java
++++ b/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/desktopmode/DesktopModeStatus.java
+@@ -22,9 +22,12 @@ import static com.android.wm.shell.shared.bubbles.BubbleFlagHelper.enableBubbleT
+ 
+ import android.annotation.NonNull;
+ import android.annotation.Nullable;
++import android.content.ContentResolver;
+ import android.content.Context;
++import android.content.pm.PackageManager;
+ import android.hardware.display.DisplayManager;
+ import android.os.SystemProperties;
++import android.provider.Settings;
+ import android.view.Display;
+ import android.view.WindowManager;
+ import android.window.DesktopExperienceFlags;
+@@ -172,12 +175,23 @@ public class DesktopModeStatus {
+         return wm != null && wm.isEligibleForDesktopMode(display.getDisplayId());
+     }
+ 
++    private static boolean isFreeformEnabled(@NonNull Context context) {
++        final PackageManager pm = context.getPackageManager();
++        final boolean hasFreeformFeature =
++                pm != null && pm.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT);
++        final ContentResolver cr = context.getContentResolver();
++        final boolean hasFreeformDevOption = cr != null && Settings.Global.getInt(
++                cr, Settings.Global.DEVELOPMENT_ENABLE_FREEFORM_WINDOWS_SUPPORT, 0) != 0;
++        return hasFreeformFeature || hasFreeformDevOption;
++    }
++
+     /**
+      * @return {@code true} if this device is requesting to show the app handle despite non
+      * necessarily enabling desktop mode
+      */
+     public static boolean overridesShowAppHandle(@NonNull Context context) {
+-        return (Flags.showAppHandleLargeScreens() || enableBubbleToFullscreen())
++        return (canEnterDesktopMode(context) || isFreeformEnabled(context))
++                && (Flags.showAppHandleLargeScreens() || enableBubbleToFullscreen())
+                 && deviceHasLargeScreen(context);
+     }
+ 
+diff --git a/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/desktopmode/DesktopStateImpl.kt b/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/desktopmode/DesktopStateImpl.kt
+index 4771344e8469..ba918b9f7155 100644
+--- a/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/desktopmode/DesktopStateImpl.kt
++++ b/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/desktopmode/DesktopStateImpl.kt
+@@ -121,10 +121,6 @@ class DesktopStateImpl(context: Context) : DesktopState {
+                 display.minSizeDimensionDp >= WindowManager.LARGE_SCREEN_SMALLEST_SCREEN_WIDTH_DP
+             } ?: false
+ 
+-    override val overridesShowAppHandle: Boolean =
+-        (Flags.showAppHandleLargeScreens() || BubbleFlagHelper.enableBubbleToFullscreen()) &&
+-            deviceHasLargeScreen
+-
+     private val hasFreeformFeature =
+         context.getPackageManager().hasSystemFeature(FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+     private val hasFreeformDevOption =
+@@ -135,6 +131,11 @@ class DesktopStateImpl(context: Context) : DesktopState {
+         ) != 0
+     override val isFreeformEnabled: Boolean = hasFreeformFeature || hasFreeformDevOption
+ 
++    override val overridesShowAppHandle: Boolean =
++        (canEnterDesktopMode || isFreeformEnabled) &&
++            (Flags.showAppHandleLargeScreens() || BubbleFlagHelper.enableBubbleToFullscreen()) &&
++            deviceHasLargeScreen
++
+     override val shouldShowHomeBehindDesktop: Boolean =
+         Flags.showHomeBehindDesktop() &&
+             SystemProperties.getBoolean(
 diff --git a/packages/SystemUI/compose/features/src/com/android/systemui/notifications/ui/composable/Notifications.kt b/packages/SystemUI/compose/features/src/com/android/systemui/notifications/ui/composable/Notifications.kt
 index b302da3e65bd..af50e38eceb8 100644
 --- a/packages/SystemUI/compose/features/src/com/android/systemui/notifications/ui/composable/Notifications.kt
@@ -1217,6 +1286,22 @@ index 124308b61ef8..89048bd6c271 100644
          }
  
          mUseCompaction = DeviceConfig.getBoolean(DeviceConfig.NAMESPACE_ACTIVITY_MANAGER,
+diff --git a/services/core/java/com/android/server/wm/SnapshotPersistQueue.java b/services/core/java/com/android/server/wm/SnapshotPersistQueue.java
+index c0c32aad6828..967009cba59c 100644
+--- a/services/core/java/com/android/server/wm/SnapshotPersistQueue.java
++++ b/services/core/java/com/android/server/wm/SnapshotPersistQueue.java
+@@ -256,6 +256,11 @@ class SnapshotPersistQueue {
+     private final Thread mPersister = new Thread("TaskSnapshotPersister") {
+         public void run() {
+             android.os.Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
++            try {
++                Process.setThreadGroupAndCpuset(Process.myTid(), Process.THREAD_GROUP_BACKGROUND);
++            } catch (RuntimeException e) {
++                Slog.w(TAG, "Setting TaskSnapshotPersister background cpuset failed", e);
++            }
+             while (true) {
+                 WriteQueueItem next;
+                 boolean isReadyToWrite = false;
 diff --git a/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp b/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
 index 9481b3cd1eaa..3ef9b6094b55 100644
 --- a/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
