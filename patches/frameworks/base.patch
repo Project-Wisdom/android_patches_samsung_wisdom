@@ -364,6 +364,442 @@ index f1bc282f5468..394cc53a950c 100644
              applicationScope.launch {
                  keyguardTransitionInteractor.isFinishedIn(KeyguardState.LOCKSCREEN).collect {
                      currentlyInLockscreen ->
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/footer/ui/viewmodel/FooterActionsDataUsageViewModel.kt b/packages/SystemUI/src/com/android/systemui/qs/footer/ui/viewmodel/FooterActionsDataUsageViewModel.kt
+index a78e221f1ea8..fcb3468108e9 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/footer/ui/viewmodel/FooterActionsDataUsageViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/footer/ui/viewmodel/FooterActionsDataUsageViewModel.kt
+@@ -8,12 +8,15 @@ package com.android.systemui.qs.footer.ui.viewmodel
+ import android.content.Context
+ import android.content.Intent
+ import android.net.wifi.WifiManager
++import android.os.Handler
++import android.os.Looper
++import android.os.SystemClock
+ import android.telephony.SubscriptionManager
+ import android.text.format.Formatter
++import android.util.Log
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+ import com.android.settingslib.net.DataUsageController
+-import com.android.systemui.animation.Expandable
+ import com.android.systemui.plugins.ActivityStarter
+ import com.android.systemui.res.R
+ import com.android.systemui.settings.UserTracker
+@@ -23,10 +26,15 @@ import com.android.systemui.statusbar.connectivity.WifiIndicators
+ import com.android.systemui.tuner.TunerService
+ import com.android.systemui.util.settings.GlobalSettings
+ 
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.channels.Channel
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.asStateFlow
+ import kotlinx.coroutines.launch
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
+ import javax.inject.Inject
+ 
+ 
+@@ -44,213 +52,269 @@ class FooterActionsDataUsageViewModel @Inject constructor(
+     private val activityStarter: ActivityStarter,
+     private val userTracker: UserTracker
+ ) : ViewModel() {
+-    
++
++    companion object {
++        private const val TAG = "FooterActionsDataUsageVM"
++        // Wi-Fi RSSI polls fire setWifiIndicators every ~3s on UI_MAIN; throttle
++        // steady-state data-usage re-queries to avoid repeated NetworkStats Binder IPCs.
++        private const val STEADY_REFRESH_MIN_INTERVAL_MS = 15_000L
++    }
++
+     private val _dataUsageText = MutableStateFlow<String?>(null)
+     val dataUsageText: StateFlow<String?> = _dataUsageText.asStateFlow()
+-    
++
+     private val _isVisible = MutableStateFlow(false)
+     val isVisible: StateFlow<Boolean> = _isVisible.asStateFlow()
+-    
++
+     private val _showSuffix = MutableStateFlow(false)
+     val showSuffix: StateFlow<Boolean> = _showSuffix.asStateFlow()
+-    
+-    private var hasNoSims = false
+-    private var isWifiConnected = false
+-    private var wifiSsid: String? = null
+-    private var subId = 0
+-    private var currentDataSubId = 0
+-    private var hideDataUsage = false
+-    private var cycleType = 0 // 0 = Daily, 1 = Weekly
+ 
++    @Volatile private var hasNoSims = false
++    @Volatile private var isWifiConnected = false
++    @Volatile private var wifiSsid: String? = null
++    @Volatile private var subId = 0
++    @Volatile private var currentDataSubId = 0
++    @Volatile private var hideDataUsage = false
++    @Volatile private var cycleType = 0 // 0 = Daily, 1 = Weekly
++    @Volatile private var lastRefreshElapsedMs = 0L
++
++    private val queryMutex = Mutex()
++    private val refreshTrigger = Channel<Unit>(Channel.CONFLATED)
+ 
+     private val tunerCallback = object : TunerService.Tunable {
+         override fun onTuningChanged(key: String?, newValue: String?) {
+             when (key) {
+                 "qs_show_data_usage" -> {
+                     hideDataUsage = !TunerService.parseIntegerSwitch(newValue, true)
+-                    updateDataUsage()
++                    scheduleDataUsageUpdate(force = true)
+                 }
+                 "qs_data_usage_cycle_type" -> {
+                     cycleType = TunerService.parseInteger(newValue, 0)
+-                    updateDataUsage()
++                    scheduleDataUsageUpdate(force = true)
+                 }
+-
+             }
+         }
+     }
+-    
+-    private val dataSwitchObserver = object : android.database.ContentObserver(android.os.Handler()) {
+-        override fun onChange(selfChange: Boolean) {
+-            onDefaultDataSimChanged()
++
++    private val dataSwitchObserver =
++        object : android.database.ContentObserver(Handler(Looper.getMainLooper())) {
++            override fun onChange(selfChange: Boolean) {
++                refreshDefaultDataSimAsync()
++            }
+         }
+-    }
+-    
++
+     private val signalCallback = object : SignalCallback {
+         override fun setNoSims(show: Boolean, simDetected: Boolean) {
++            val changed = hasNoSims != show
+             hasNoSims = show
+-            updateDataUsage()
++            scheduleDataUsageUpdate(force = changed)
+         }
+-        
++
+         override fun setWifiIndicators(wifiIndicators: WifiIndicators) {
+-            isWifiConnected = wifiIndicators.enabled && wifiIndicators.qsIcon?.visible == true
+-            if (isWifiConnected) {
+-                onWifiStatusUpdated()
++            val nowConnected = wifiIndicators.enabled && wifiIndicators.qsIcon?.visible == true
++            val stateChanged = nowConnected != isWifiConnected
++            isWifiConnected = nowConnected
++            if (!nowConnected) {
++                wifiSsid = null
+             }
+-            updateDataUsage()
++            scheduleDataUsageUpdate(force = stateChanged)
+         }
+     }
+-    
++
+     init {
++        viewModelScope.launch(Dispatchers.IO) {
++            for (trigger in refreshTrigger) {
++                queryMutex.withLock {
++                    updateDataUsageInternal()
++                }
++            }
++        }
++
+         // Listen for tuner changes
+         tunerService.addTunable(tunerCallback, "qs_show_data_usage", "qs_data_usage_cycle_type")
+-        
++
+         // Listen for data subscription changes
+         globalSettings.registerContentObserverSync(
+             "multi_sim_data_call_subscription",
+             dataSwitchObserver
+         )
+-        
++
+         // Listen for network changes
+         networkController.addCallback(signalCallback)
+-        
+-        // Set initial values
+-        onDefaultDataSimChanged()
+-        
+-        // Initialize WiFi status
+-        val wifiInfo = wifiManager?.connectionInfo
+-        if (wifiInfo != null && wifiInfo.networkId != -1) {
+-            isWifiConnected = true
+-            wifiSsid = wifiInfo.ssid
+-        }
+-        
+-        // Initialize settings from tuner
++
++        // Initialize settings from tuner without blocking UI_MAIN with sync Binder IPCs
+         hideDataUsage = !TunerService.parseIntegerSwitch(tunerService.getValue("qs_show_data_usage"), true)
+         cycleType = TunerService.parseInteger(tunerService.getValue("qs_data_usage_cycle_type"), 0)
+-
+-        
+-        // Set default values if they don't exist
+         if (tunerService.getValue("qs_data_usage_cycle_type") == null) {
+             tunerService.setValue("qs_data_usage_cycle_type", "0")
+         }
+ 
+-        
+-        // Update data usage with initial settings
+-        updateDataUsage()
++        refreshDefaultDataSimAsync()
+     }
+ 
+-    private fun onWifiStatusUpdated() {
+-        // Update WiFi SSID when WiFi is connected
+-        if (isWifiConnected) {
+-            val wifiInfo = wifiManager?.connectionInfo
+-            wifiSsid = wifiInfo?.ssid
++    private fun refreshDefaultDataSimAsync() {
++        viewModelScope.launch(Dispatchers.IO) {
++            queryMutex.withLock {
++                try {
++                    val defaultSubId = SubscriptionManager.getDefaultDataSubscriptionId()
++                    currentDataSubId = defaultSubId
++                    if (defaultSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
++                        subId = defaultSubId
++                    }
++                    if (isWifiConnected || wifiSsid == null) {
++                        val wifiInfo = wifiManager?.connectionInfo
++                        if (wifiInfo != null && wifiInfo.networkId != -1) {
++                            isWifiConnected = true
++                            wifiSsid = wifiInfo.ssid
++                        }
++                    }
++                    updateDataUsageInternal()
++                } catch (e: CancellationException) {
++                    throw e
++                } catch (e: Exception) {
++                    Log.w(TAG, "Failed to refresh default data SIM state", e)
++                }
++            }
+         }
+-        updateDataUsage()
+     }
+ 
+-    private fun onDefaultDataSimChanged() {
+-        currentDataSubId = SubscriptionManager.getDefaultDataSubscriptionId()
+-        if (currentDataSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+-            subId = currentDataSubId
++    private fun scheduleDataUsageUpdate(force: Boolean) {
++        if (hideDataUsage) {
++            _isVisible.value = false
++            return
+         }
+-        updateDataUsage()
++        if (!force) {
++            val now = SystemClock.elapsedRealtime()
++            if (lastRefreshElapsedMs != 0L && now - lastRefreshElapsedMs < STEADY_REFRESH_MIN_INTERVAL_MS) {
++                return
++            }
++        }
++        refreshTrigger.trySend(Unit)
+     }
+ 
+-    private fun updateDataUsage() {
++    private fun updateDataUsageInternal() {
+         if (hideDataUsage) {
+             _isVisible.value = false
+             return
+         }
+ 
+-        val info = when {
+-            isWifiConnected -> {
+-                if (cycleType == 1) {
+-                    // Weekly WiFi data usage
+-                    var wifiInfo = dataController.getWifiDataUsageInfo(true)
+-                    if (wifiInfo == null) {
+-                        wifiInfo = dataController.getWifiDataUsageInfo(false)
+-                    }
+-                    wifiInfo
+-                } else {
+-                    // Daily WiFi data usage
+-                    var wifiInfo = dataController.getWifiDailyDataUsageInfo(true)
+-                    if (wifiInfo == null) {
+-                        wifiInfo = dataController.getWifiDailyDataUsageInfo(false)
++        val wifiConnected = isWifiConnected
++        val noSims = hasNoSims
++        val currentCycle = cycleType
++        val currentSubId = subId
++
++        try {
++            var currentSsid = wifiSsid
++            if (wifiConnected && (_showSuffix.value || currentSsid == null)) {
++                currentSsid = wifiManager?.connectionInfo?.ssid
++                wifiSsid = currentSsid
++            }
++
++            lastRefreshElapsedMs = SystemClock.elapsedRealtime()
++
++            val info = when {
++                wifiConnected -> {
++                    if (currentCycle == 1) {
++                        // Weekly WiFi data usage
++                        dataController.getWifiDataUsageInfo(true)
++                            ?: dataController.getWifiDataUsageInfo(false)
++                    } else {
++                        // Daily WiFi data usage
++                        dataController.getWifiDailyDataUsageInfo(true)
++                            ?: dataController.getWifiDailyDataUsageInfo(false)
+                     }
+-                    wifiInfo
+                 }
+-            }
+-            !hasNoSims && subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID -> {
+-                dataController.setSubscriptionId(subId)
+-                if (cycleType == 1) {
+-                    // Weekly mobile data usage
+-                    dataController.getDataUsageInfo()
+-                } else {
+-                    // Daily mobile data usage
+-                    dataController.getDailyDataUsageInfo()
++                !noSims && currentSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID -> {
++                    dataController.setSubscriptionId(currentSubId)
++                    if (currentCycle == 1) {
++                        // Weekly mobile data usage
++                        dataController.getDataUsageInfo()
++                    } else {
++                        // Daily mobile data usage
++                        dataController.getDailyDataUsageInfo()
++                    }
+                 }
++                else -> null
+             }
+-            else -> null
+-        }
+ 
+-        if (info == null) {
+-            _isVisible.value = false
+-            return
+-        }
++            if (info == null) {
++                _isVisible.value = false
++                return
++            }
+ 
+-        val suffix = when {
+-            isWifiConnected -> {
+-                if (wifiSsid != null) {
+-                    wifiSsid!!.replace("\"", "")
+-                } else {
+-                    context.getString(R.string.usage_wifi_default_suffix)
++            val suffix = when {
++                wifiConnected -> {
++                    if (currentSsid != null) {
++                        currentSsid.replace("\"", "")
++                    } else {
++                        context.getString(R.string.usage_wifi_default_suffix)
++                    }
++                }
++                !noSims -> {
++                    val subInfo = subManager.getActiveSubscriptionInfo(currentSubId)
++                    subInfo?.displayName?.toString() ?: context.getString(R.string.usage_data_default_suffix)
+                 }
++                else -> context.getString(R.string.usage_data_default_suffix)
+             }
+-            !hasNoSims -> {
+-                val subInfo = subManager.getActiveSubscriptionInfo(subId)
+-                subInfo?.displayName?.toString() ?: context.getString(R.string.usage_data_default_suffix)
++
++            val usageText = formatDataUsage(info.usageLevel, suffix, currentCycle)
++            if (hideDataUsage) {
++                _isVisible.value = false
++                return
+             }
+-            else -> context.getString(R.string.usage_data_default_suffix)
++            _dataUsageText.value = usageText
++            _isVisible.value = true
++        } catch (e: CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            Log.w(TAG, "Failed to update QS footer data usage", e)
+         }
+-
+-        val usageText = formatDataUsage(info.usageLevel, suffix)
+-        _dataUsageText.value = usageText
+-        _isVisible.value = true
+     }
+ 
+-    private fun formatDataUsage(byteValue: Long, suffix: String): String {
++    private fun formatDataUsage(byteValue: Long, suffix: String, currentCycle: Int): String {
+         val usage = StringBuilder(Formatter.formatFileSize(context, byteValue, Formatter.FLAG_IEC_UNITS))
+             .append(" ")
+-            .append(if (cycleType == 1) {
++            .append(if (currentCycle == 1) {
+                 context.getString(R.string.usage_data_weekly)
+             } else {
+                 context.getString(R.string.usage_data)
+             })
+-        
+-        if (_showSuffix.value == true) {
++
++        if (_showSuffix.value) {
+             usage.append(" (")
+                 .append(suffix)
+                 .append(")")
+         }
+-        
++
+         return usage.toString()
+     }
+ 
+     fun onDataUsageClick() {
+-        if (!_showSuffix.value) {
+-            _showSuffix.value = true
+-        } else if (subManager.activeSubscriptionInfoCount > 1) {
+-            // Switch between SIM slots - find next available subscription
+-            val activeSubs = subManager.activeSubscriptionInfoList
+-            if (activeSubs != null && activeSubs.size > 1) {
+-                val currentIndex = activeSubs.indexOfFirst { it.subscriptionId == subId }
+-                val nextIndex = if (currentIndex >= 0) (currentIndex + 1) % activeSubs.size else 0
+-                subId = activeSubs[nextIndex].subscriptionId
++        viewModelScope.launch(Dispatchers.IO) {
++            queryMutex.withLock {
++                try {
++                    if (!_showSuffix.value) {
++                        _showSuffix.value = true
++                    } else if (subManager.activeSubscriptionInfoCount > 1) {
++                        // Switch between SIM slots - find next available subscription
++                        val activeSubs = subManager.activeSubscriptionInfoList
++                        if (activeSubs != null && activeSubs.size > 1) {
++                            val currentIndex = activeSubs.indexOfFirst { it.subscriptionId == subId }
++                            val nextIndex = if (currentIndex >= 0) (currentIndex + 1) % activeSubs.size else 0
++                            subId = activeSubs[nextIndex].subscriptionId
++                        }
++                    } else {
++                        // Hide suffix if only one SIM
++                        _showSuffix.value = false
++                    }
++                    updateDataUsageInternal()
++                } catch (e: CancellationException) {
++                    throw e
++                } catch (e: Exception) {
++                    Log.w(TAG, "Failed to handle data usage click", e)
++                }
+             }
+-        } else {
+-            // Hide suffix if only one SIM
+-            _showSuffix.value = false
+         }
+-        updateDataUsage()
+     }
+ 
+     fun onDataUsageLongClick() {
+@@ -262,6 +326,7 @@ class FooterActionsDataUsageViewModel @Inject constructor(
+ 
+     override fun onCleared() {
+         super.onCleared()
++        refreshTrigger.close()
+         networkController.removeCallback(signalCallback)
+         tunerService.removeTunable(tunerCallback)
+         globalSettings.unregisterContentObserverSync(dataSwitchObserver)
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
 index 4de7fbb1c952..aa9a59ebf74f 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/NotificationPanelViewController.java
