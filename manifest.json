@@ -47,7 +47,7 @@
       "upstream": "https://github.com/DerpFest-AOSP/android_frameworks_base",
       "base_commit": "64ebe2de0c4ee6480822a2737828c71613065cd5",
       "patch": "patches/frameworks/base.patch",
-      "sha256": "2cb608346067bdc786d117b0dd56079d57af44c0464f871277f24dedd0e58663",
+      "sha256": "ed5deeb42ccb0b37cc3db2b324ffed93512df6ef63b14ea837b93985c94a11df",
       "files": 21
     },
     {
@@ -111,7 +111,7 @@
       "upstream": "https://github.com/DerpFest-AOSP/android_packages_apps_DerpLauncher",
       "base_commit": "a135355e28fa691d7afa847ffb501dea8b536f7b",
       "patch": "patches/packages/apps/Launcher3.patch",
-      "sha256": "e0362460893b92fb07fc50e18f5c5ca64de3c09ac51f495c8e9ad1549bdba366",
+      "sha256": "c5694216cea623f3f8e190f658f2e070f2361f713a642465a1ebcf566f88af20",
       "files": 14
     },
     {

@@ -21,7 +21,7 @@ index 0fec0c6ec9..da082a276a 100644
              if (background instanceof KeyButtonRipple) {
                  ((KeyButtonRipple) background).setDarkIntensity(
 diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarDragLayer.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarDragLayer.java
-index a3e24a7db3..8ed114e8b7 100644
+index a3e24a7db3..b16fe2ac5c 100644
 --- a/quickstep/src/com/android/launcher3/taskbar/TaskbarDragLayer.java
 +++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarDragLayer.java
 @@ -56,8 +56,11 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
@@ -50,12 +50,13 @@ index a3e24a7db3..8ed114e8b7 100644
      private boolean mIsAnimatingTaskbarPinning = false;
  
      private final MultiPropertyFactory<TaskbarDragLayer> mTaskbarBackgroundAlpha;
-@@ -203,13 +211,22 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
+@@ -203,13 +211,23 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
          return mTaskbarBackgroundAlpha.get(INDEX_STASH_ANIM);
      }
  
 +    private void invalidateIfBackgroundVisible() {
-+        if (mBackgroundRenderer.getPaint().getAlpha() != 0) {
++        if (mBackgroundRenderer.getPaint().getAlpha() != 0
++                || (mContainer != null && mContainer.isTransientTaskbar())) {
 +            invalidate();
 +        }
 +    }
@@ -74,7 +75,7 @@ index a3e24a7db3..8ed114e8b7 100644
      }
  
      /**
-@@ -217,8 +234,11 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
+@@ -217,8 +235,11 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
       * @param offset 0 is fully onscreen, 1 is fully offscreen.
       */
      protected void setTaskbarBackgroundOffset(float offset) {
@@ -87,7 +88,7 @@ index a3e24a7db3..8ed114e8b7 100644
      }
  
      /**
-@@ -226,29 +246,45 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
+@@ -226,29 +247,45 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
       * @param cornerRoundness 0 has no round corner, 1 has complete round corner.
       */
      protected void setCornerRoundness(float cornerRoundness) {
@@ -137,7 +138,7 @@ index a3e24a7db3..8ed114e8b7 100644
      }
  
      /** Returns the bounds in DragLayer coordinates of where the transient background was drawn. */
-@@ -301,7 +337,11 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
+@@ -301,7 +338,11 @@ public class TaskbarDragLayer extends BaseDragLayer<TaskbarActivityContext> {
       * the right.
       */
      public void setBackgroundHorizontalInsets(float insetPercentage) {

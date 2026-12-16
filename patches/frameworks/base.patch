@@ -434,16 +434,19 @@ index f1bc282f5468..394cc53a950c 100644
                  keyguardTransitionInteractor.isFinishedIn(KeyguardState.LOCKSCREEN).collect {
                      currentlyInLockscreen ->
 diff --git a/packages/SystemUI/src/com/android/systemui/qs/footer/ui/viewmodel/FooterActionsDataUsageViewModel.kt b/packages/SystemUI/src/com/android/systemui/qs/footer/ui/viewmodel/FooterActionsDataUsageViewModel.kt
-index a78e221f1ea8..fcb3468108e9 100644
+index a78e221f1ea8..2d6c76baca2f 100644
 --- a/packages/SystemUI/src/com/android/systemui/qs/footer/ui/viewmodel/FooterActionsDataUsageViewModel.kt
 +++ b/packages/SystemUI/src/com/android/systemui/qs/footer/ui/viewmodel/FooterActionsDataUsageViewModel.kt
-@@ -8,12 +8,15 @@ package com.android.systemui.qs.footer.ui.viewmodel
+@@ -7,13 +7,19 @@ package com.android.systemui.qs.footer.ui.viewmodel
+ 
  import android.content.Context
  import android.content.Intent
++import android.net.NetworkTemplate
  import android.net.wifi.WifiManager
 +import android.os.Handler
 +import android.os.Looper
 +import android.os.SystemClock
++import android.telephony.SubscriptionInfo
  import android.telephony.SubscriptionManager
  import android.text.format.Formatter
 +import android.util.Log
@@ -451,26 +454,31 @@ index a78e221f1ea8..fcb3468108e9 100644
  import androidx.lifecycle.viewModelScope
  import com.android.settingslib.net.DataUsageController
 -import com.android.systemui.animation.Expandable
++import com.android.settingslib.net.DataUsageUtils
  import com.android.systemui.plugins.ActivityStarter
  import com.android.systemui.res.R
  import com.android.systemui.settings.UserTracker
-@@ -23,10 +26,15 @@ import com.android.systemui.statusbar.connectivity.WifiIndicators
+@@ -23,10 +29,19 @@ import com.android.systemui.statusbar.connectivity.WifiIndicators
  import com.android.systemui.tuner.TunerService
  import com.android.systemui.util.settings.GlobalSettings
  
 +import kotlinx.coroutines.CancellationException
 +import kotlinx.coroutines.Dispatchers
-+import kotlinx.coroutines.channels.Channel
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.ensureActive
  import kotlinx.coroutines.flow.MutableStateFlow
  import kotlinx.coroutines.flow.StateFlow
  import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.isActive
  import kotlinx.coroutines.launch
 +import kotlinx.coroutines.sync.Mutex
 +import kotlinx.coroutines.sync.withLock
++import kotlinx.coroutines.withContext
  import javax.inject.Inject
  
  
-@@ -44,213 +52,269 @@ class FooterActionsDataUsageViewModel @Inject constructor(
+@@ -44,213 +59,443 @@ class FooterActionsDataUsageViewModel @Inject constructor(
      private val activityStarter: ActivityStarter,
      private val userTracker: UserTracker
  ) : ViewModel() {
@@ -483,6 +491,21 @@ index a78e221f1ea8..fcb3468108e9 100644
 +        private const val STEADY_REFRESH_MIN_INTERVAL_MS = 15_000L
 +    }
 +
++    private data class QueryRequest(
++        val generation: Long,
++        val userId: Int,
++        val wifiConnected: Boolean,
++        val noSims: Boolean,
++        val subId: Int,
++        val cycleType: Int,
++        val showSuffix: Boolean,
++    )
++
++    private data class QueryResult(
++        val usageText: String?,
++        val updatedSubId: Int?,
++    )
++
      private val _dataUsageText = MutableStateFlow<String?>(null)
      val dataUsageText: StateFlow<String?> = _dataUsageText.asStateFlow()
 -    
@@ -494,38 +517,60 @@ index a78e221f1ea8..fcb3468108e9 100644
      private val _showSuffix = MutableStateFlow(false)
      val showSuffix: StateFlow<Boolean> = _showSuffix.asStateFlow()
 -    
--    private var hasNoSims = false
--    private var isWifiConnected = false
++
++    // Confined strictly to Dispatchers.Main.immediate.
++    private var activeUserId: Int = userTracker.userId
+     private var hasNoSims = false
+     private var isWifiConnected = false
 -    private var wifiSsid: String? = null
 -    private var subId = 0
 -    private var currentDataSubId = 0
--    private var hideDataUsage = false
--    private var cycleType = 0 // 0 = Daily, 1 = Weekly
- 
-+    @Volatile private var hasNoSims = false
-+    @Volatile private var isWifiConnected = false
-+    @Volatile private var wifiSsid: String? = null
-+    @Volatile private var subId = 0
-+    @Volatile private var currentDataSubId = 0
-+    @Volatile private var hideDataUsage = false
-+    @Volatile private var cycleType = 0 // 0 = Daily, 1 = Weekly
-+    @Volatile private var lastRefreshElapsedMs = 0L
++    private var wifiIdentity: String? = null
++    private var subId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
++    private var currentDataSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+     private var hideDataUsage = false
+     private var cycleType = 0 // 0 = Daily, 1 = Weekly
++    private var lastRefreshElapsedMs = 0L
++    private var requestGeneration = 0L
++    private var trailingRefreshJob: Job? = null
++    private var activeQueryJob: Job? = null
 +
 +    private val queryMutex = Mutex()
-+    private val refreshTrigger = Channel<Unit>(Channel.CONFLATED)
+ 
++    private val userCallback = object : UserTracker.Callback {
++        override fun onUserChanged(newUser: Int, userContext: Context) {
++            viewModelScope.launch(Dispatchers.Main.immediate) {
++                activeUserId = newUser
++                hasNoSims = false
++                subId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
++                currentDataSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
++                _showSuffix.value = false
++                cancelPendingAndClear()
++                refreshDefaultDataSimAsync()
++            }
++        }
++    }
  
      private val tunerCallback = object : TunerService.Tunable {
          override fun onTuningChanged(key: String?, newValue: String?) {
-             when (key) {
-                 "qs_show_data_usage" -> {
-                     hideDataUsage = !TunerService.parseIntegerSwitch(newValue, true)
+-            when (key) {
+-                "qs_show_data_usage" -> {
+-                    hideDataUsage = !TunerService.parseIntegerSwitch(newValue, true)
 -                    updateDataUsage()
-+                    scheduleDataUsageUpdate(force = true)
-                 }
-                 "qs_data_usage_cycle_type" -> {
-                     cycleType = TunerService.parseInteger(newValue, 0)
+-                }
+-                "qs_data_usage_cycle_type" -> {
+-                    cycleType = TunerService.parseInteger(newValue, 0)
 -                    updateDataUsage()
-+                    scheduleDataUsageUpdate(force = true)
++            viewModelScope.launch(Dispatchers.Main.immediate) {
++                when (key) {
++                    "qs_show_data_usage" -> {
++                        hideDataUsage = !TunerService.parseIntegerSwitch(newValue, true)
++                        scheduleDataUsageUpdate(force = true)
++                    }
++                    "qs_data_usage_cycle_type" -> {
++                        cycleType = TunerService.parseInteger(newValue, 0)
++                        scheduleDataUsageUpdate(force = true)
++                    }
                  }
 -
              }
@@ -539,7 +584,9 @@ index a78e221f1ea8..fcb3468108e9 100644
 +    private val dataSwitchObserver =
 +        object : android.database.ContentObserver(Handler(Looper.getMainLooper())) {
 +            override fun onChange(selfChange: Boolean) {
-+                refreshDefaultDataSimAsync()
++                viewModelScope.launch(Dispatchers.Main.immediate) {
++                    refreshDefaultDataSimAsync()
++                }
 +            }
          }
 -    }
@@ -547,37 +594,60 @@ index a78e221f1ea8..fcb3468108e9 100644
 +
      private val signalCallback = object : SignalCallback {
          override fun setNoSims(show: Boolean, simDetected: Boolean) {
-+            val changed = hasNoSims != show
-             hasNoSims = show
+-            hasNoSims = show
 -            updateDataUsage()
-+            scheduleDataUsageUpdate(force = changed)
++            viewModelScope.launch(Dispatchers.Main.immediate) {
++                val changed = hasNoSims != show
++                hasNoSims = show
++                if (!show && !SubscriptionManager.isValidSubscriptionId(subId)) {
++                    refreshDefaultDataSimAsync()
++                } else {
++                    scheduleDataUsageUpdate(force = changed)
++                }
++            }
          }
 -        
++
++        override fun setSubs(subs: List<SubscriptionInfo>) {
++            viewModelScope.launch(Dispatchers.Main.immediate) {
++                if (SubscriptionManager.isValidSubscriptionId(subId) &&
++                    subs.none { it.subscriptionId == subId }
++                ) {
++                    val fallback = when {
++                        SubscriptionManager.isValidSubscriptionId(currentDataSubId) &&
++                            subs.any { it.subscriptionId == currentDataSubId } -> currentDataSubId
++                        subs.isNotEmpty() -> subs.first().subscriptionId
++                        else -> SubscriptionManager.INVALID_SUBSCRIPTION_ID
++                    }
++                    if (fallback != subId) {
++                        subId = fallback
++                        scheduleDataUsageUpdate(force = true)
++                    }
++                } else if (!SubscriptionManager.isValidSubscriptionId(subId) && subs.isNotEmpty()) {
++                    refreshDefaultDataSimAsync()
++                }
++            }
++        }
 +
          override fun setWifiIndicators(wifiIndicators: WifiIndicators) {
 -            isWifiConnected = wifiIndicators.enabled && wifiIndicators.qsIcon?.visible == true
 -            if (isWifiConnected) {
 -                onWifiStatusUpdated()
-+            val nowConnected = wifiIndicators.enabled && wifiIndicators.qsIcon?.visible == true
-+            val stateChanged = nowConnected != isWifiConnected
-+            isWifiConnected = nowConnected
-+            if (!nowConnected) {
-+                wifiSsid = null
++            viewModelScope.launch(Dispatchers.Main.immediate) {
++                val nowConnected = wifiIndicators.enabled && wifiIndicators.qsIcon?.visible == true
++                val newIdentity = if (nowConnected) wifiIndicators.description else null
++                val stateChanged = nowConnected != isWifiConnected || newIdentity != wifiIdentity
++                isWifiConnected = nowConnected
++                wifiIdentity = newIdentity
++                scheduleDataUsageUpdate(force = stateChanged)
              }
 -            updateDataUsage()
-+            scheduleDataUsageUpdate(force = stateChanged)
          }
      }
 -    
 +
      init {
-+        viewModelScope.launch(Dispatchers.IO) {
-+            for (trigger in refreshTrigger) {
-+                queryMutex.withLock {
-+                    updateDataUsageInternal()
-+                }
-+            }
-+        }
++        userTracker.addCallback(userCallback, context.mainExecutor)
 +
          // Listen for tuner changes
          tunerService.addTunable(tunerCallback, "qs_show_data_usage", "qs_data_usage_cycle_type")
@@ -604,21 +674,34 @@ index a78e221f1ea8..fcb3468108e9 100644
 -        }
 -        
 -        // Initialize settings from tuner
-+
-+        // Initialize settings from tuner without blocking UI_MAIN with sync Binder IPCs
-         hideDataUsage = !TunerService.parseIntegerSwitch(tunerService.getValue("qs_show_data_usage"), true)
-         cycleType = TunerService.parseInteger(tunerService.getValue("qs_data_usage_cycle_type"), 0)
+-        hideDataUsage = !TunerService.parseIntegerSwitch(tunerService.getValue("qs_show_data_usage"), true)
+-        cycleType = TunerService.parseInteger(tunerService.getValue("qs_data_usage_cycle_type"), 0)
 -
 -        
 -        // Set default values if they don't exist
-         if (tunerService.getValue("qs_data_usage_cycle_type") == null) {
-             tunerService.setValue("qs_data_usage_cycle_type", "0")
-         }
+-        if (tunerService.getValue("qs_data_usage_cycle_type") == null) {
+-            tunerService.setValue("qs_data_usage_cycle_type", "0")
+-        }
  
 -        
 -        // Update data usage with initial settings
 -        updateDataUsage()
-+        refreshDefaultDataSimAsync()
++        viewModelScope.launch(Dispatchers.Main.immediate) {
++            hideDataUsage = !TunerService.parseIntegerSwitch(
++                tunerService.getValue("qs_show_data_usage"),
++                true
++            )
++            val cycleValue = tunerService.getValue("qs_data_usage_cycle_type")
++            cycleType = TunerService.parseInteger(cycleValue, 0)
++            if (cycleValue == null) {
++                tunerService.setValue("qs_data_usage_cycle_type", "0")
++            }
++            if (hideDataUsage) {
++                cancelPendingAndClear()
++            } else {
++                refreshDefaultDataSimAsync()
++            }
++        }
      }
  
 -    private fun onWifiStatusUpdated() {
@@ -627,27 +710,37 @@ index a78e221f1ea8..fcb3468108e9 100644
 -            val wifiInfo = wifiManager?.connectionInfo
 -            wifiSsid = wifiInfo?.ssid
 +    private fun refreshDefaultDataSimAsync() {
-+        viewModelScope.launch(Dispatchers.IO) {
-+            queryMutex.withLock {
-+                try {
-+                    val defaultSubId = SubscriptionManager.getDefaultDataSubscriptionId()
-+                    currentDataSubId = defaultSubId
-+                    if (defaultSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
-+                        subId = defaultSubId
-+                    }
-+                    if (isWifiConnected || wifiSsid == null) {
-+                        val wifiInfo = wifiManager?.connectionInfo
-+                        if (wifiInfo != null && wifiInfo.networkId != -1) {
-+                            isWifiConnected = true
-+                            wifiSsid = wifiInfo.ssid
-+                        }
-+                    }
-+                    updateDataUsageInternal()
-+                } catch (e: CancellationException) {
-+                    throw e
-+                } catch (e: Exception) {
-+                    Log.w(TAG, "Failed to refresh default data SIM state", e)
++        val expectedUserId = activeUserId
++        viewModelScope.launch(Dispatchers.Main.immediate) {
++            try {
++                val (defaultSubId, activeSubs) = withContext(Dispatchers.IO) {
++                    val defId = SubscriptionManager.getDefaultDataSubscriptionId()
++                    val subs = subManager.activeSubscriptionInfoList.orEmpty()
++                    defId to subs
 +                }
++                if (!isActive || expectedUserId != activeUserId) {
++                    return@launch
++                }
++                val prevDataSubId = currentDataSubId
++                currentDataSubId = defaultSubId
++                val currentIsActive = SubscriptionManager.isValidSubscriptionId(subId) &&
++                    activeSubs.any { it.subscriptionId == subId }
++                val defaultIsActive = SubscriptionManager.isValidSubscriptionId(defaultSubId) &&
++                    activeSubs.any { it.subscriptionId == defaultSubId }
++                subId = when {
++                    !currentIsActive -> when {
++                        defaultIsActive -> defaultSubId
++                        activeSubs.isNotEmpty() -> activeSubs.first().subscriptionId
++                        else -> SubscriptionManager.INVALID_SUBSCRIPTION_ID
++                    }
++                    defaultSubId != prevDataSubId && defaultIsActive -> defaultSubId
++                    else -> subId
++                }
++                scheduleDataUsageUpdate(force = true)
++            } catch (e: CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                Log.w(TAG, "Failed to refresh default data SIM state", e)
 +            }
          }
 -        updateDataUsage()
@@ -657,27 +750,55 @@ index a78e221f1ea8..fcb3468108e9 100644
 -        currentDataSubId = SubscriptionManager.getDefaultDataSubscriptionId()
 -        if (currentDataSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
 -            subId = currentDataSubId
-+    private fun scheduleDataUsageUpdate(force: Boolean) {
-+        if (hideDataUsage) {
-+            _isVisible.value = false
-+            return
-         }
+-        }
 -        updateDataUsage()
-+        if (!force) {
-+            val now = SystemClock.elapsedRealtime()
-+            if (lastRefreshElapsedMs != 0L && now - lastRefreshElapsedMs < STEADY_REFRESH_MIN_INTERVAL_MS) {
-+                return
-+            }
-+        }
-+        refreshTrigger.trySend(Unit)
++    private fun cancelPendingAndClear() {
++        requestGeneration++
++        trailingRefreshJob?.cancel()
++        trailingRefreshJob = null
++        activeQueryJob?.cancel()
++        activeQueryJob = null
++        _isVisible.value = false
++        _dataUsageText.value = null
      }
  
 -    private fun updateDataUsage() {
-+    private fun updateDataUsageInternal() {
++    private fun scheduleDataUsageUpdate(force: Boolean) {
          if (hideDataUsage) {
-             _isVisible.value = false
+-            _isVisible.value = false
++            cancelPendingAndClear()
++            return
++        }
++        if (force) {
++            trailingRefreshJob?.cancel()
++            trailingRefreshJob = null
++            requestGeneration++
++            launchRefresh(requestGeneration)
              return
          }
++        val now = SystemClock.elapsedRealtime()
++        val elapsed = if (lastRefreshElapsedMs == 0L) {
++            STEADY_REFRESH_MIN_INTERVAL_MS
++        } else {
++            now - lastRefreshElapsedMs
++        }
++        if (elapsed >= STEADY_REFRESH_MIN_INTERVAL_MS) {
++            trailingRefreshJob?.cancel()
++            trailingRefreshJob = null
++            requestGeneration++
++            launchRefresh(requestGeneration)
++        } else if (trailingRefreshJob?.isActive != true) {
++            val remainingMs = (STEADY_REFRESH_MIN_INTERVAL_MS - elapsed).coerceAtLeast(1L)
++            trailingRefreshJob = viewModelScope.launch(Dispatchers.Main.immediate) {
++                delay(remainingMs)
++                trailingRefreshJob = null
++                if (!hideDataUsage) {
++                    requestGeneration++
++                    launchRefresh(requestGeneration)
++                }
++            }
++        }
++    }
  
 -        val info = when {
 -            isWifiConnected -> {
@@ -693,30 +814,27 @@ index a78e221f1ea8..fcb3468108e9 100644
 -                    var wifiInfo = dataController.getWifiDailyDataUsageInfo(true)
 -                    if (wifiInfo == null) {
 -                        wifiInfo = dataController.getWifiDailyDataUsageInfo(false)
-+        val wifiConnected = isWifiConnected
-+        val noSims = hasNoSims
-+        val currentCycle = cycleType
-+        val currentSubId = subId
-+
-+        try {
-+            var currentSsid = wifiSsid
-+            if (wifiConnected && (_showSuffix.value || currentSsid == null)) {
-+                currentSsid = wifiManager?.connectionInfo?.ssid
-+                wifiSsid = currentSsid
-+            }
-+
-+            lastRefreshElapsedMs = SystemClock.elapsedRealtime()
-+
-+            val info = when {
-+                wifiConnected -> {
-+                    if (currentCycle == 1) {
-+                        // Weekly WiFi data usage
-+                        dataController.getWifiDataUsageInfo(true)
-+                            ?: dataController.getWifiDataUsageInfo(false)
-+                    } else {
-+                        // Daily WiFi data usage
-+                        dataController.getWifiDailyDataUsageInfo(true)
-+                            ?: dataController.getWifiDailyDataUsageInfo(false)
++    private fun launchRefresh(generation: Long) {
++        if (hideDataUsage || generation != requestGeneration) {
++            return
++        }
++        val req = QueryRequest(
++            generation = generation,
++            userId = activeUserId,
++            wifiConnected = isWifiConnected,
++            noSims = hasNoSims,
++            subId = subId,
++            cycleType = cycleType,
++            showSuffix = _showSuffix.value,
++        )
++        lastRefreshElapsedMs = SystemClock.elapsedRealtime()
++        activeQueryJob?.cancel()
++        activeQueryJob = viewModelScope.launch(Dispatchers.Main.immediate) {
++            try {
++                val result = withContext(Dispatchers.IO) {
++                    queryMutex.withLock {
++                        ensureActive()
++                        executeQuery(req)
                      }
 -                    wifiInfo
                  }
@@ -726,32 +844,42 @@ index a78e221f1ea8..fcb3468108e9 100644
 -                if (cycleType == 1) {
 -                    // Weekly mobile data usage
 -                    dataController.getDataUsageInfo()
--                } else {
++                if (!isActive ||
++                    req.generation != requestGeneration ||
++                    req.userId != activeUserId ||
++                    hideDataUsage
++                ) {
++                    return@launch
++                }
++                if (result.updatedSubId != null) {
++                    subId = result.updatedSubId
++                }
++                if (result.usageText == null) {
++                    _dataUsageText.value = null
++                    _isVisible.value = false
+                 } else {
 -                    // Daily mobile data usage
 -                    dataController.getDailyDataUsageInfo()
-+                !noSims && currentSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID -> {
-+                    dataController.setSubscriptionId(currentSubId)
-+                    if (currentCycle == 1) {
-+                        // Weekly mobile data usage
-+                        dataController.getDataUsageInfo()
-+                    } else {
-+                        // Daily mobile data usage
-+                        dataController.getDailyDataUsageInfo()
-+                    }
++                    _dataUsageText.value = result.usageText
++                    _isVisible.value = true
                  }
-+                else -> null
++            } catch (e: CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                if (isActive && req.generation == requestGeneration && req.userId == activeUserId) {
++                    _dataUsageText.value = null
++                    _isVisible.value = false
++                }
++                Log.w(TAG, "Failed to update QS footer data usage", e)
              }
 -            else -> null
 -        }
- 
+-
 -        if (info == null) {
 -            _isVisible.value = false
 -            return
--        }
-+            if (info == null) {
-+                _isVisible.value = false
-+                return
-+            }
+         }
++    }
  
 -        val suffix = when {
 -            isWifiConnected -> {
@@ -759,45 +887,90 @@ index a78e221f1ea8..fcb3468108e9 100644
 -                    wifiSsid!!.replace("\"", "")
 -                } else {
 -                    context.getString(R.string.usage_wifi_default_suffix)
-+            val suffix = when {
-+                wifiConnected -> {
-+                    if (currentSsid != null) {
-+                        currentSsid.replace("\"", "")
-+                    } else {
-+                        context.getString(R.string.usage_wifi_default_suffix)
-+                    }
-+                }
-+                !noSims -> {
-+                    val subInfo = subManager.getActiveSubscriptionInfo(currentSubId)
-+                    subInfo?.displayName?.toString() ?: context.getString(R.string.usage_data_default_suffix)
++    private fun executeQuery(req: QueryRequest): QueryResult {
++        return when {
++            req.wifiConnected -> {
++                val wifiInfo = wifiManager?.connectionInfo
++                val networkKey = wifiInfo?.networkKey
++                val rawSsid = wifiInfo?.ssid?.takeIf { it != WifiManager.UNKNOWN_SSID }
++                val specificTemplate = buildWifiTemplate(networkKey)
++                val info = queryUsageInfo(specificTemplate, req.cycleType)
++                    ?: if (networkKey != null) queryUsageInfo(buildWifiTemplate(null), req.cycleType) else null
++                if (info == null) {
++                    return QueryResult(usageText = null, updatedSubId = null)
                  }
-+                else -> context.getString(R.string.usage_data_default_suffix)
++                val suffix = rawSsid?.replace("\"", "")?.takeIf { it.isNotEmpty() }
++                    ?: context.getString(R.string.usage_wifi_default_suffix)
++                QueryResult(
++                    usageText = formatDataUsage(info.usageLevel, suffix, req.cycleType, req.showSuffix),
++                    updatedSubId = null,
++                )
              }
 -            !hasNoSims -> {
 -                val subInfo = subManager.getActiveSubscriptionInfo(subId)
 -                subInfo?.displayName?.toString() ?: context.getString(R.string.usage_data_default_suffix)
-+
-+            val usageText = formatDataUsage(info.usageLevel, suffix, currentCycle)
-+            if (hideDataUsage) {
-+                _isVisible.value = false
-+                return
++            !req.noSims -> {
++                val activeSubs = subManager.activeSubscriptionInfoList.orEmpty()
++                val resolvedSub = activeSubs.firstOrNull { it.subscriptionId == req.subId }
++                    ?: run {
++                        val defaultSubId = SubscriptionManager.getDefaultDataSubscriptionId()
++                        activeSubs.firstOrNull { it.subscriptionId == defaultSubId }
++                            ?: activeSubs.firstOrNull()
++                    }
++                if (resolvedSub == null) {
++                    return QueryResult(
++                        usageText = null,
++                        updatedSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID,
++                    )
++                }
++                val effectiveSubId = resolvedSub.subscriptionId
++                val updatedSubId = if (effectiveSubId != req.subId) effectiveSubId else null
++                val template = DataUsageUtils.getMobileTemplate(context, effectiveSubId)
++                val info = queryUsageInfo(template, req.cycleType)
++                    ?: return QueryResult(usageText = null, updatedSubId = updatedSubId)
++                val suffix = resolvedSub.displayName?.toString()
++                    ?: context.getString(R.string.usage_data_default_suffix)
++                QueryResult(
++                    usageText = formatDataUsage(info.usageLevel, suffix, req.cycleType, req.showSuffix),
++                    updatedSubId = updatedSubId,
++                )
              }
 -            else -> context.getString(R.string.usage_data_default_suffix)
-+            _dataUsageText.value = usageText
-+            _isVisible.value = true
-+        } catch (e: CancellationException) {
-+            throw e
-+        } catch (e: Exception) {
-+            Log.w(TAG, "Failed to update QS footer data usage", e)
++            else -> QueryResult(usageText = null, updatedSubId = null)
          }
--
++    }
+ 
 -        val usageText = formatDataUsage(info.usageLevel, suffix)
 -        _dataUsageText.value = usageText
 -        _isVisible.value = true
++    private fun buildWifiTemplate(networkKey: String?): NetworkTemplate {
++        val builder = NetworkTemplate.Builder(NetworkTemplate.MATCH_WIFI)
++        if (networkKey != null) {
++            builder.setWifiNetworkKeys(setOf(networkKey))
++        }
++        return builder.build()
      }
  
 -    private fun formatDataUsage(byteValue: Long, suffix: String): String {
-+    private fun formatDataUsage(byteValue: Long, suffix: String, currentCycle: Int): String {
++    private fun queryUsageInfo(
++        template: NetworkTemplate,
++        currentCycle: Int,
++    ): DataUsageController.DataUsageInfo? {
++        return if (currentCycle == 1) {
++            // Weekly data usage
++            dataController.getDataUsageInfo(template)
++        } else {
++            // Daily data usage
++            dataController.getDailyDataUsageInfo(template)
++        }
++    }
++
++    private fun formatDataUsage(
++        byteValue: Long,
++        suffix: String,
++        currentCycle: Int,
++        includeSuffix: Boolean,
++    ): String {
          val usage = StringBuilder(Formatter.formatFileSize(context, byteValue, Formatter.FLAG_IEC_UNITS))
              .append(" ")
 -            .append(if (cycleType == 1) {
@@ -809,7 +982,7 @@ index a78e221f1ea8..fcb3468108e9 100644
 -        
 -        if (_showSuffix.value == true) {
 +
-+        if (_showSuffix.value) {
++        if (includeSuffix) {
              usage.append(" (")
                  .append(suffix)
                  .append(")")
@@ -829,29 +1002,46 @@ index a78e221f1ea8..fcb3468108e9 100644
 -                val currentIndex = activeSubs.indexOfFirst { it.subscriptionId == subId }
 -                val nextIndex = if (currentIndex >= 0) (currentIndex + 1) % activeSubs.size else 0
 -                subId = activeSubs[nextIndex].subscriptionId
-+        viewModelScope.launch(Dispatchers.IO) {
-+            queryMutex.withLock {
-+                try {
-+                    if (!_showSuffix.value) {
-+                        _showSuffix.value = true
-+                    } else if (subManager.activeSubscriptionInfoCount > 1) {
-+                        // Switch between SIM slots - find next available subscription
-+                        val activeSubs = subManager.activeSubscriptionInfoList
-+                        if (activeSubs != null && activeSubs.size > 1) {
-+                            val currentIndex = activeSubs.indexOfFirst { it.subscriptionId == subId }
-+                            val nextIndex = if (currentIndex >= 0) (currentIndex + 1) % activeSubs.size else 0
-+                            subId = activeSubs[nextIndex].subscriptionId
-+                        }
-+                    } else {
-+                        // Hide suffix if only one SIM
-+                        _showSuffix.value = false
-+                    }
-+                    updateDataUsageInternal()
-+                } catch (e: CancellationException) {
-+                    throw e
-+                } catch (e: Exception) {
-+                    Log.w(TAG, "Failed to handle data usage click", e)
++        viewModelScope.launch(Dispatchers.Main.immediate) {
++            if (hideDataUsage) {
++                return@launch
++            }
++            if (!_showSuffix.value) {
++                _showSuffix.value = true
++                trailingRefreshJob?.cancel()
++                trailingRefreshJob = null
++                requestGeneration++
++                launchRefresh(requestGeneration)
++                return@launch
++            }
++            val clickGeneration = ++requestGeneration
++            val clickUserId = activeUserId
++            try {
++                val activeSubs = withContext(Dispatchers.IO) {
++                    subManager.activeSubscriptionInfoList.orEmpty()
 +                }
++                if (!isActive ||
++                    clickGeneration != requestGeneration ||
++                    clickUserId != activeUserId ||
++                    hideDataUsage
++                ) {
++                    return@launch
++                }
++                if (!isWifiConnected && !hasNoSims && activeSubs.size > 1) {
++                    val currentIndex = activeSubs.indexOfFirst { it.subscriptionId == subId }
++                    val nextIndex = if (currentIndex >= 0) (currentIndex + 1) % activeSubs.size else 0
++                    subId = activeSubs[nextIndex].subscriptionId
++                } else {
++                    _showSuffix.value = false
++                }
++                trailingRefreshJob?.cancel()
++                trailingRefreshJob = null
++                requestGeneration++
++                launchRefresh(requestGeneration)
++            } catch (e: CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                Log.w(TAG, "Failed to handle data usage click", e)
              }
 -        } else {
 -            // Hide suffix if only one SIM
@@ -861,11 +1051,12 @@ index a78e221f1ea8..fcb3468108e9 100644
      }
  
      fun onDataUsageLongClick() {
-@@ -262,6 +326,7 @@ class FooterActionsDataUsageViewModel @Inject constructor(
+@@ -262,6 +507,8 @@ class FooterActionsDataUsageViewModel @Inject constructor(
  
      override fun onCleared() {
          super.onCleared()
-+        refreshTrigger.close()
++        cancelPendingAndClear()
++        userTracker.removeCallback(userCallback)
          networkController.removeCallback(signalCallback)
          tunerService.removeTunable(tunerCallback)
          globalSettings.unregisterContentObserverSync(dataSwitchObserver)
